@@ -310,7 +310,7 @@
   <div class="entrar-caja">
     <span class="logo" aria-hidden="true">♠</span>
     <h1>Cuaderno de Belén y Nico</h1>
-    <p>Entra con tu cuenta de Google. Solo pueden entrar Belén y Nico.</p>
+    <p>Entra con tu cuenta de Google.</p>
     <button class="boton" id="entrar-google" type="button">Entrar con Google</button>
     <button class="boton sec" id="entrar-salir" type="button" hidden>Salir y probar otra cuenta</button>
     <p class="sub" id="entrar-msg" role="status"></p>
@@ -429,7 +429,7 @@
     conexion('cargando', 'Conectando…', 'Buscando lo que anotaron');
     const negado = (err) => {
       clearTimeout(t);
-      if (err && err.code === 'permission-denied') pantallaEntrar(`La cuenta ${u.email} no tiene acceso a este cuaderno. Entra con la cuenta de Belén o de Nico.`, true);
+      if (err && err.code === 'permission-denied') pantallaEntrar(`La cuenta ${u.email} no tiene acceso.`, true);
       else conexion('local', 'Se perdió la conexión', 'Recarga la página');
     };
     suscripciones.push(fs.collection('fichas').onSnapshot((s) => {
