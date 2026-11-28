@@ -116,6 +116,42 @@
   .fl-v { text-align: right; color: var(--apagado); font-size: 13px; white-space: nowrap; }
   .fl-v b { color: var(--tinta); }
 
+  .tabs { display: inline-flex; gap: 4px; background: var(--hundido); padding: 4px; border-radius: 10px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: none; border-radius: 7px; padding: 6px 12px; cursor: pointer; color: var(--apagado); font-size: 14px; }
+  .tabs button[aria-pressed="true"] { background: var(--panel); color: var(--tinta); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .08); }
+  .tab-ayuda { margin: 10px 0 12px; }
+  .sis-aperturas .sis-fila { grid-template-columns: 150px minmax(0, 1fr) auto; }
+  .sis-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; width: 100%; padding: 10px 16px; border: 0; border-bottom: 1px solid var(--linea); background: none; text-align: left; cursor: pointer; }
+  .sis-fila:last-child { border-bottom: 0; }
+  .sis-fila:hover { background: var(--hundido); }
+  .sis-fila b { font-weight: 600; }
+  .sis-linea { color: var(--apagado); font-size: 14px; min-width: 0; }
+  .sis-fila.corta { grid-template-columns: minmax(0, 1fr) auto; }
+  .sis-fila.corta .sis-linea { grid-column: 1; font-size: 13px; }
+  .sis-fila.corta .chips { grid-row: 1 / span 2; grid-column: 2; }
+  .sis-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 0 16px; align-items: start; }
+  .sis-tabla { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0; border: 1px solid var(--linea); border-radius: 10px; overflow: hidden; font-size: 14px; }
+  .sis-tabla > span { padding: 7px 12px; border-bottom: 1px solid var(--linea); }
+  .sis-tabla > span:nth-last-child(-n+2) { border-bottom: 0; }
+  .sis-tabla > .voz { font-weight: 600; background: var(--hundido); white-space: nowrap; }
+  .pordef-txt { color: var(--aviso); font-style: italic; }
+  .sis-nota { margin: 8px 0 0; font-size: 13px; color: var(--apagado); }
+  .etq.borrador { border-color: var(--linea); color: var(--tenue); }
+  .etq.pordef { border-color: color-mix(in srgb, var(--aviso) 50%, transparent); color: var(--aviso); }
+  .chips.envolver { flex-wrap: wrap; }
+  .enlace-ficha { cursor: pointer; background: var(--panel); }
+  .enlace-ficha:hover { border-color: var(--tenue); color: var(--tinta); }
+  .aviso-borrador { margin-top: 10px; font-size: 13px; color: var(--apagado); background: var(--hundido); border-radius: 8px; padding: 8px 10px; }
+  .temas { display: grid; gap: 8px; width: 100%; }
+  .tema-op { display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 1px solid var(--linea); background: var(--panel); border-radius: 10px; padding: 12px 14px; cursor: pointer; text-align: left; }
+  .tema-op:hover:not(:disabled) { border-color: var(--tenue); }
+  .tema-op:disabled { opacity: .5; cursor: default; }
+  .tema-op:first-child { background: var(--acento-suave); border-color: transparent; }
+  .dg { display: grid; gap: 8px; }
+  .dg h4 { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--tenue); }
+  .dg-resp { border: 1px solid color-mix(in srgb, var(--diego) 40%, transparent); background: var(--diego-suave); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; }
+  .dg-resp .concl-txt { background: var(--panel); }
+  .dg-form { display: grid; gap: 8px; border: 1px solid var(--linea); border-radius: 10px; padding: 12px; }
   /* carpetas */
   .lista { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
   .cuenta.alerta { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--mal); color: #fff; font-size: 12px; font-weight: 700; display: inline-grid; place-items: center; }
@@ -272,6 +308,8 @@
     .centro { display: none; }
     .pr-mesa { grid-template-columns: minmax(0, 1fr); }
     .pr-consigna { font-size: 18px; }
+    .sis-aperturas .sis-fila { grid-template-columns: 96px minmax(0, 1fr); }
+    .sis-aperturas .sis-fila .chips { grid-column: 2; }
   }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
@@ -284,12 +322,13 @@
       <h4>Carpetas</h4>
       <button class="item" type="button" data-vista="resumen"><span class="ico" aria-hidden="true">◎</span>Resumen</button>
       <button class="item" type="button" data-vista="pendiente"><span class="ico" aria-hidden="true">▤</span>Torneos jugados<span class="cuenta alerta" data-cuenta="pendiente"></span></button>
+      <button class="item" type="button" data-vista="sistema"><span class="ico" aria-hidden="true">▦</span>Sistema</button>
       <button class="item" type="button" data-vista="practica"><span class="ico" aria-hidden="true">▷</span>Práctica</button>
-      <button class="item" type="button" data-vista="ayuda"><span class="ico" aria-hidden="true">?</span>Ayuda de Diego<span class="cuenta alerta diego" data-cuenta="ayuda"></span></button>
+      <button class="item" type="button" data-vista="diego"><span class="ico" aria-hidden="true">?</span>Diego<span class="cuenta alerta diego" data-cuenta="diego"></span></button>
     </nav>
     <div class="conexion" id="conexion" data-modo="local"><b id="con-tit">Conectando…</b><span id="con-sub"></span>
       <span class="usuario"><span id="usuario"></span> · <button class="enlace" id="salir" type="button">Salir</button></span>
-      <label class="enlace" for="archivo">Cargar manos desde archivo</label><input id="archivo" type="file" accept=".json,application/json" hidden></div>
+      <label class="enlace" for="archivo" id="cargar">Cargar manos desde archivo</label><input id="archivo" type="file" accept=".json,application/json" hidden></div>
   </aside>
   <main class="principal">
     <header class="cabeza">
@@ -341,7 +380,7 @@
   };
   const DEMO = new URLSearchParams(location.search).has('demo');
   const TIPOS = ['Subasta', 'Salida', 'Carteo', 'Defensa', 'Malentendido'];
-  const NOMBRE_EST = {pendiente: 'Torneos jugados', ayuda: 'Ayuda de Diego', solucionada: 'Solucionadas', practica: 'Práctica'};
+  const NOMBRE_EST = {pendiente: 'Torneos jugados', ayuda: 'Diego', solucionada: 'Solucionadas', practica: 'Práctica', sistema: 'Sistema', diego: 'Diego'};
   const ACCION = {solucionada: 'marcarla como solucionada', ayuda: 'mandarla a Diego'};
   const $ = (s) => document.querySelector(s);
   const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -354,10 +393,12 @@
   try { const t = localStorage.getItem('cuaderno-tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* nada */ }
 
   let FICHAS = [], TORNEOS = [], F = [];
+  let SISTEMA = [], DIEGO = {}, ROL = DEMO && new URLSearchParams(location.search).has('diego') ? 'diego' : 'pareja';
   let modo = DEMO ? 'demo' : 'firebase', fs = null, auth = null, yo = DEMO ? 'demo' : null;
   let EST = {}, COMS = [];
   const NOMBRES = {}, AVATARES = {};
   let suscripciones = [];
+  if (DEMO) { try { DIEGO = JSON.parse(localStorage.getItem('cuaderno-local-diego') || '{}'); } catch (e) { DIEGO = {}; } }
   if (DEMO) { try { EST = JSON.parse(localStorage.getItem('cuaderno-local') || '{}'); COMS = JSON.parse(localStorage.getItem('cuaderno-local-com') || '[]'); } catch (e) { EST = {}; COMS = []; } }
 
   // arma la lista de manos desde las fichas y le aplica lo que ustedes cambiaron
@@ -374,12 +415,13 @@
       f.ayuda = typeof e.ayuda === 'string' ? e.ayuda : f.base.ayuda;
       f.propuesta = e.propuesta || null;
       f.notaPor = e.notaPor || null; f.notaTs = e.notaTs || null;
+      f.vistoDiego = e.vistoDiego || {}; f.diegoResuelta = !!e.diegoResuelta;
     });
   }
   const errorFirebase = (err) => (err && err.code === 'permission-denied' ? 'Esta cuenta no tiene permiso para guardar en el cuaderno.' : 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.');
   const colas = {};
   function guardar(f, cambios) {
-    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, ...cambios, ts: Date.now()};
+    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, ...cambios, ts: Date.now()};
     EST[f.id] = cuerpo; aplicar();
     if (modo === 'demo') { try { localStorage.setItem('cuaderno-local', JSON.stringify(EST)); } catch (e) { /* sin almacenamiento */ } return Promise.resolve(true); }
     // una escritura a la vez por mano
@@ -441,6 +483,9 @@
     suscripciones.push(fs.collection('torneos').onSnapshot((s) => { TORNEOS = s.docs.map((x) => x.data()); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('manos').onSnapshot((s) => { const n = {}; s.docs.forEach((x) => { n[x.id] = x.data(); }); EST = n; aplicar(); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('comentarios').orderBy('ts').onSnapshot((s) => { COMS = s.docs.map((x) => x.data()); refrescar(); }, () => {}));
+    suscripciones.push(fs.collection('sistema').orderBy('orden').onSnapshot((s) => { SISTEMA = s.docs.map((x) => ({...x.data(), id: x.id})); refrescar(); }, () => {}));
+    suscripciones.push(fs.collection('diego').onSnapshot((s) => { const n = {}; s.docs.forEach((x) => { n[x.id] = x.data(); }); DIEGO = n; refrescar(); }, () => {}));
+    fs.collection('roles').doc('diego').get().then((d) => { ROL = d.exists && d.data().email === u.email ? 'diego' : 'pareja'; aplicarRol(); refrescar(); }).catch(() => {});
     suscripciones.push(fs.collection('personas').onSnapshot((s) => { s.docs.forEach((x) => { const d = x.data(); NOMBRES[x.id] = d.nombre || ''; AVATARES[x.id] = d.foto || ''; }); refrescar(); }, () => {}));
   }
 
@@ -464,7 +509,12 @@
 
   // ---------------- pintar ----------------
   function cuentas() {
-    document.querySelectorAll('[data-cuenta]').forEach((c) => { const n = F.filter((f) => f.estado === c.dataset.cuenta).length; c.textContent = n || ''; c.hidden = !n; });
+    document.querySelectorAll('[data-cuenta]').forEach((c) => {
+      const k = c.dataset.cuenta;
+      // en Diego, el número es lo que le toca a quien mira: a Diego, responder; a ustedes, ver lo que respondió
+      const n = k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo])).length : F.filter((f) => f.estado === k).length;
+      c.textContent = n || ''; c.hidden = !n;
+    });
   }
   function refrescar() {
     pintar();
@@ -484,7 +534,7 @@
     const v = $('#vista');
     if (estado.vista === 'practica') { if (!v.querySelector('.pr') || !P.activa) { v.replaceChildren(); practica(v); } return; }
     const scroll = v.scrollTop; v.replaceChildren();
-    if (estado.vista === 'resumen') resumen(v); else lista(v);
+    if (estado.vista === 'resumen') resumen(v); else if (estado.vista === 'sistema') sistemaVista(v); else if (estado.vista === 'diego') diegoVista(v); else lista(v);
     v.scrollTop = scroll;
   }
 
@@ -493,7 +543,7 @@
     if (!F.length) { $('#sub-vista').textContent = ''; const l = el('div', 'lista'); l.appendChild(el('div', 'vacio', 'Todavía no hay manos cargadas. Se cargan con «Cargar manos desde archivo», abajo en la barra lateral.')); v.appendChild(l); return; }
     $('#sub-vista').textContent = `${F.length} errores anotados en ${TORNEOS.length} torneos`;
     const t = el('div', 'tarjetas');
-    [['pendiente', 'Errores por revisar', 'pendiente'], ['solucionada', 'Errores solucionados', 'pendiente'], ['ayuda', 'Esperando a Diego', 'ayuda']].forEach(([k, lbl, destino]) => {
+    [['pendiente', 'Errores por revisar', 'pendiente'], ['solucionada', 'Errores solucionados', 'pendiente'], ['ayuda', 'Esperando a Diego', 'diego']].forEach(([k, lbl, destino]) => {
       const c = el('button', 'tarjeta'); c.type = 'button'; c.append(el('span', 'lbl', lbl), el('span', 'grande', String(F.filter((f) => f.estado === k).length)));
       c.addEventListener('click', () => ir(destino)); t.appendChild(c);
     });
@@ -639,7 +689,7 @@
   }
   function abrir(id, redibujo) {
     const f = F.find((x) => x.id === id); if (!f) return;
-    estado.abierta = id;
+    estado.abierta = id; estado.ficha = null;
     $('#det-id').textContent = `${f.torneo}, ${fecha(f.fecha)}`;
     const c = $('#det-cuerpo'); const scroll = c.scrollTop; c.replaceChildren();
     const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano}, error de ${f.tipo.toLowerCase()}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : f.estado === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
@@ -649,16 +699,11 @@
     bloque('La subasta', f.subasta ? tablaSubasta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'));
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
     bloque('Conclusión', conclusion(f));
-    if (f.estado === 'ayuda' || (f.propuesta && f.propuesta.accion === 'ayuda')) {
-      const q = el('textarea', 'nota diego'); q.id = 'ayuda-' + f.id; q.value = f.ayuda || ''; q.placeholder = 'La pregunta para Diego. Se guarda sola.';
-      const okQ = el('div', 'guardado');
-      autoguardar(q, okQ, () => f.ayuda, (txt) => ({ayuda: txt}), f, () => { okQ.textContent = 'Guardado'; });
-      bloque('Pregunta para Diego', q, okQ);
-    }
+    if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
     if (f.estado === 'solucionada') {
       const ps = el('div', 'preguntas');
       if (!f.practica.length) ps.appendChild(el('div', 'pendiente', 'Pendiente: Nico agrega la respuesta correcta para practicar esta mano.'));
-      f.practica.forEach((p) => { const r = el('div', 'preg'); r.append(el('span', '', `${p.tipo === 'salida' ? 'Salida' : 'Subasta'} desde ${NOM[p.asiento]}`)); const a = el('span'); a.append('Respuesta: '); a.appendChild(palos(p.respuesta)); r.appendChild(a); ps.appendChild(r); });
+      f.practica.forEach((p) => { const r = el('div', 'preg'); const fi = SISTEMA.find((x) => x.id === p.tema); r.append(el('span', '', `${p.tipo === 'salida' ? 'Salida' : 'Subasta'} desde ${NOM[p.asiento]}${fi ? ' · ' + fi.titulo : ''}`)); const a = el('span'); a.append('Respuesta: '); a.appendChild(palos(p.respuesta)); r.appendChild(a); ps.appendChild(r); });
       bloque('Para practicar', ps);
     }
     // conversación: los comentarios de ejemplo traen nombre; los nuevos guardan solo el id de quien escribe
@@ -680,7 +725,7 @@
       caja.replaceChildren(); delete caja.dataset.editando;
       const txt = el('div', 'concl-txt' + (f.nota ? '' : ' vacia')); txt.id = 'nota-txt'; txt.textContent = f.nota || 'Todavía no escriben la conclusión de esta mano.';
       const pie2 = el('div', 'concl-pie'); const info = el('span', 'guardado'); info.id = 'nota-info'; info.textContent = infoNota(f);
-      const ed = el('button', 'boton sec', f.nota ? 'Editar' : 'Escribir'); ed.type = 'button'; ed.addEventListener('click', editar);
+      const ed = el('button', 'boton sec', f.nota ? 'Editar' : 'Escribir'); ed.type = 'button'; ed.addEventListener('click', editar); ed.hidden = ROL === 'diego';
       pie2.append(info, el('span', 'espacio'), ed); caja.append(txt, pie2);
     };
     const editar = () => {
@@ -724,6 +769,7 @@
   // mover una mano a solucionadas o a Diego necesita a los dos: uno lo propone y el otro lo confirma
   function pie(f) {
     const p = $('#det-pie'); p.replaceChildren();
+    if (ROL === 'diego') return;
     const boton = (txt, cls, fn) => { const b = el('button', 'boton ' + cls, txt); b.type = 'button'; b.addEventListener('click', async () => { b.disabled = true; await fn(); pintar(); abrir(f.id, true); }); return b; };
     const pr = f.propuesta;
     if (pr) {
@@ -748,11 +794,194 @@
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Para marcarla como solucionada o mandarla a Diego, confirman los dos.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
+  // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
+  const GRUPOS = ['Competencia', 'Doblos', 'Carteo', 'Convenciones'];
+  const porDefinir = (fi) => fi.bloques.reduce((a, b) => a + b.filas.filter((r) => !r[1]).length, 0);
+  const preguntasDe = (tema) => preguntas().filter((p) => p.tema === tema);
+  function filaFicha(fi, cls) {
+    const r = el('button', cls || 'sis-fila'); r.type = 'button';
+    const t = el('b'); t.appendChild(palos(fi.titulo));
+    const l = el('span', 'sis-linea'); l.appendChild(palos(fi.linea));
+    r.append(t, l);
+    const marcas = el('span', 'chips');
+    if (fi.fuente === 'borrador') marcas.appendChild(el('span', 'etq borrador', 'Borrador'));
+    const pd = porDefinir(fi); if (pd) marcas.appendChild(el('span', 'etq pordef', `${pd} por definir`));
+    if (marcas.childElementCount) r.appendChild(marcas);
+    r.addEventListener('click', () => abrirFicha(fi.id));
+    return r;
+  }
+  function sistemaVista(v) {
+    $('#titulo-vista').textContent = 'Sistema';
+    if (!SISTEMA.length) { $('#sub-vista').textContent = ''; const l = el('div', 'lista'); l.appendChild(el('div', 'vacio', 'Todavía no está cargado el sistema.')); v.appendChild(l); return; }
+    const estilo = SISTEMA.find((x) => x.id === 'estilo');
+    $('#sub-vista').textContent = estilo ? estilo.linea : '';
+    const s0 = el('div', 'seccion'); s0.style.marginTop = '0'; s0.appendChild(el('h2', '', 'Aperturas'));
+    const ap = el('div', 'lista sis-aperturas');
+    SISTEMA.filter((x) => x.grupo === 'Aperturas').forEach((fi) => ap.appendChild(filaFicha(fi)));
+    s0.appendChild(ap); v.appendChild(s0);
+    const grid = el('div', 'sis-grid');
+    GRUPOS.forEach((g) => {
+      const fs2 = SISTEMA.filter((x) => x.grupo === g); if (!fs2.length) return;
+      const caja = el('div', 'seccion'); caja.appendChild(el('h2', '', g));
+      const l = el('div', 'lista'); fs2.forEach((fi) => l.appendChild(filaFicha(fi, 'sis-fila corta'))); caja.appendChild(l);
+      grid.appendChild(caja);
+    });
+    if (estilo) { const caja = el('div', 'seccion'); caja.appendChild(el('h2', '', 'General')); const l = el('div', 'lista'); l.appendChild(filaFicha(estilo, 'sis-fila corta')); caja.appendChild(l); grid.appendChild(caja); }
+    v.appendChild(grid);
+  }
+  function abrirFicha(id) {
+    const fi = SISTEMA.find((x) => x.id === id); if (!fi) return;
+    estado.abierta = null; estado.ficha = id;
+    $('#det-id').textContent = fi.grupo;
+    const c = $('#det-cuerpo'); c.replaceChildren(); c.scrollTop = 0;
+    const tt = el('div', 'det-titulo'); const h = el('h2'); h.appendChild(palos(fi.titulo)); const sub = el('span', 'sub'); sub.appendChild(palos(fi.linea)); tt.append(h, sub);
+    if (fi.fuente === 'borrador') { const b = el('div', 'aviso-borrador'); b.textContent = 'Borrador: es la versión habitual de esta convención; falta que la confirmen.'; tt.appendChild(b); }
+    c.appendChild(tt);
+    fi.bloques.forEach((bl) => {
+      const s = el('section', 'bloque'); const h3 = el('h3'); h3.appendChild(palos(bl.titulo)); s.appendChild(h3);
+      const t = el('div', 'sis-tabla');
+      bl.filas.forEach(([voz, sig]) => {
+        const a = el('span', 'voz'); a.appendChild(palos(voz));
+        const b = el('span', 'sig'); if (sig) b.appendChild(palos(sig)); else { b.textContent = 'Por definir'; b.classList.add('pordef-txt'); }
+        t.append(a, b);
+      });
+      s.appendChild(t);
+      if (bl.nota) s.appendChild(el('p', 'sis-nota', bl.nota));
+      c.appendChild(s);
+    });
+    const ver = (fi.ver || []).map((x) => SISTEMA.find((y) => y.id === x)).filter(Boolean);
+    if (ver.length) {
+      const s = el('section', 'bloque'); s.appendChild(el('h3', '', 'Ver también'));
+      const ch = el('div', 'chips envolver'); ver.forEach((x) => { const b = el('button', 'etq enlace-ficha'); b.type = 'button'; b.appendChild(palos(x.titulo)); b.addEventListener('click', () => abrirFicha(x.id)); ch.appendChild(b); });
+      s.appendChild(ch); c.appendChild(s);
+    }
+    const ps = preguntasDe(id);
+    const manos = [...new Map(ps.map((p) => [p.f.id, p.f])).values()];
+    if (manos.length) {
+      const s = el('section', 'bloque'); s.appendChild(el('h3', '', 'Manos del cuaderno'));
+      const ch = el('div', 'chips envolver'); manos.forEach((f) => { const b = el('button', 'etq enlace-ficha'); b.type = 'button'; b.textContent = `${f.torneo}, mano ${f.mano}`; b.addEventListener('click', () => abrir(f.id)); ch.appendChild(b); });
+      s.appendChild(ch); c.appendChild(s);
+    }
+    const pie2 = $('#det-pie'); pie2.replaceChildren();
+    if (ps.length) { const b = el('button', 'boton', `Practicar este tema (${ps.length})`); b.type = 'button'; b.addEventListener('click', () => { ir('practica'); empezar(id); }); pie2.appendChild(b); }
+    else pie2.appendChild(el('div', 'sub', 'Todavía no hay manos para practicar este tema.'));
+    const d = $('#detalle'); d.classList.add('abierto'); d.setAttribute('aria-hidden', 'false');
+  }
+
+  // ---------------- Diego: pendientes, respondidas y resueltas ----------------
+  const etapaDiego = (f) => (f.diegoResuelta ? 'resueltas' : f.estado === 'ayuda' ? (DIEGO[f.id] ? 'respondidas' : 'pendientes') : null);
+  const ETAPAS = [['pendientes', 'Pendientes'], ['respondidas', 'Respondidas'], ['resueltas', 'Resueltas']];
+  function diegoVista(v) {
+    $('#titulo-vista').textContent = 'Diego';
+    const tab = estado.diegoTab || 'pendientes';
+    const de = (k) => F.filter((f) => etapaDiego(f) === k);
+    $('#sub-vista').textContent = ROL === 'diego' ? 'Manos que te mandaron' : 'Manos que le mandaron a Diego';
+    const tabs = el('div', 'tabs');
+    ETAPAS.forEach(([k, n]) => { const b = el('button', '', `${n} · ${de(k).length}`); b.type = 'button'; b.setAttribute('aria-pressed', String(k === tab)); b.addEventListener('click', () => { estado.diegoTab = k; pintar(); }); tabs.appendChild(b); });
+    v.appendChild(tabs);
+    const ayuda = {pendientes: ROL === 'diego' ? 'Esperan tu respuesta.' : 'Esperan la respuesta de Diego.', respondidas: ROL === 'diego' ? 'Ya respondiste; falta que ellos la vean.' : 'Diego respondió. Cuando los dos la vean, queda resuelta.', resueltas: 'Revisadas por Diego y confirmadas.'};
+    v.appendChild(el('p', 'sub tab-ayuda', ayuda[tab]));
+    const l = el('div', 'lista');
+    const fs2 = de(tab);
+    if (!fs2.length) l.appendChild(el('div', 'vacio', 'Nada por aquí.'));
+    fs2.forEach((f) => {
+      const r = el('button', 'fila'); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
+      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.ayuda ? '' : ' vacia'), f.ayuda || `${f.torneo}, error de ${f.tipo.toLowerCase()}`));
+      const chips = el('span', 'chips'); chips.appendChild(el('span', 'etq', f.torneo));
+      if (tab === 'respondidas' && ROL !== 'diego' && !(f.vistoDiego || {})[yo]) chips.appendChild(el('span', 'etq conf', 'Falta que la veas'));
+      r.appendChild(chips);
+      r.addEventListener('click', () => abrir(f.id)); l.appendChild(r);
+    });
+    v.appendChild(l);
+  }
+  function guardarDiego(f, cuerpo) {
+    DIEGO[f.id] = cuerpo;
+    if (modo === 'demo') { try { localStorage.setItem('cuaderno-local-diego', JSON.stringify(DIEGO)); } catch (e) { /* nada */ } return Promise.resolve(true); }
+    return fs.collection('diego').doc(f.id).set(cuerpo).then(() => true, (err) => { avisar(errorFirebase(err)); return false; });
+  }
+  // bloque de Diego dentro de la mano: la pregunta, la respuesta de Diego y la confirmación de los dos
+  function bloqueDiego(f) {
+    const caja = el('div', 'dg');
+    const resp = DIEGO[f.id];
+    // pregunta
+    if (ROL === 'diego' || f.diegoResuelta) { const p = el('div', 'concl-txt' + (f.ayuda ? '' : ' vacia')); p.textContent = f.ayuda || 'Sin pregunta escrita.'; caja.append(el('h4', '', 'Pregunta'), p); }
+    else {
+      const q = el('textarea', 'nota diego'); q.id = 'ayuda-' + f.id; q.value = f.ayuda || ''; q.placeholder = 'La pregunta para Diego. Se guarda sola.';
+      const okQ = el('div', 'guardado');
+      autoguardar(q, okQ, () => f.ayuda, (txt) => ({ayuda: txt}), f, () => { okQ.textContent = 'Guardado'; });
+      caja.append(el('h4', '', 'Pregunta'), q, okQ);
+    }
+    // respuesta de Diego
+    if (ROL === 'diego' && !f.diegoResuelta && (!resp || estado.diegoEditando === f.id)) { caja.appendChild(formDiego(f, resp)); return caja; }
+    if (!resp) { caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.')); return caja; }
+    const r = el('div', 'dg-resp'); r.appendChild(el('h4', '', 'Subasta ideal según Diego'));
+    r.appendChild(resp.subasta && resp.subasta.length ? tablaSubasta(resp.dador || f.dador, resp.subasta) : el('div', 'sub', 'Sin subasta.'));
+    if (resp.texto) { r.appendChild(el('h4', '', 'Comentario de Diego')); const t = el('div', 'concl-txt'); t.textContent = resp.texto; r.appendChild(t); }
+    r.appendChild(el('div', 'guardado', `Respondió ${hace(resp.ts)}`));
+    caja.appendChild(r);
+    if (ROL === 'diego') {
+      if (!f.diegoResuelta) { const b = el('button', 'boton sec', 'Editar respuesta'); b.type = 'button'; b.addEventListener('click', () => { estado.diegoEditando = f.id; abrir(f.id, true); }); caja.appendChild(b); }
+      return caja;
+    }
+    // confirmación de los dos
+    const vistos = Object.keys(f.vistoDiego || {});
+    if (f.diegoResuelta) { caja.appendChild(el('div', 'sub', 'Resuelta: la vieron los dos.')); return caja; }
+    const conf = el('div', 'propuesta');
+    const yaVi = vistos.includes(yo);
+    conf.appendChild(el('div', '', yaVi ? 'Ya la viste. Falta que tu pareja la vea.' : vistos.length ? `${nombre(vistos[0])} ya la vio. Falta que la veas tú.` : 'Cuando los dos vean la respuesta, la mano queda resuelta.'));
+    if (!yaVi || modo === 'demo') {
+      const b = el('button', 'boton ok', 'La vi'); b.type = 'button';
+      b.addEventListener('click', async () => {
+        b.disabled = true;
+        const v2 = {...(f.vistoDiego || {}), [modo === 'demo' && yaVi ? 'pareja-demo' : yo]: Date.now()};
+        const listos = Object.keys(v2).length >= 2;
+        const ok = await guardar(f, listos ? {vistoDiego: v2, diegoResuelta: true, estado: 'solucionada'} : {vistoDiego: v2});
+        if (ok) avisar(listos ? 'Quedó resuelta.' : 'Listo. Falta que la vea tu pareja.');
+        pintar(); abrir(f.id, true);
+      });
+      const acc = el('div', 'acciones'); acc.appendChild(b); conf.appendChild(acc);
+    }
+    caja.appendChild(conf);
+    return caja;
+  }
+  // formulario de Diego: arma la subasta ideal voz por voz con la caja de subasta, y un texto
+  function formDiego(f, resp) {
+    const fm = el('div', 'dg-form');
+    const voces = resp && resp.subasta ? resp.subasta.slice() : [];
+    const tabla = el('div'); const caja2 = el('div');
+    const pintarF = () => {
+      tabla.replaceChildren(voces.length ? tablaSubasta(f.dador, voces) : el('div', 'sub', `Empieza ${NOM[f.dador]}.`));
+      caja2.replaceChildren(cajaJ(voces, (vz) => { voces.push(vz); pintarF(); }));
+    };
+    const deshacer = el('button', 'boton sec', 'Deshacer'); deshacer.type = 'button'; deshacer.addEventListener('click', () => { voces.pop(); pintarF(); });
+    const borrar = el('button', 'boton sec', 'Borrar'); borrar.type = 'button'; borrar.addEventListener('click', () => { voces.length = 0; pintarF(); });
+    const txt = el('textarea', 'nota'); txt.id = 'dg-texto-' + f.id; txt.value = (resp && resp.texto) || ''; txt.placeholder = 'Qué pasó en la mano y por qué esta subasta.';
+    const enviar = el('button', 'boton', resp ? 'Guardar cambios' : 'Enviar respuesta'); enviar.type = 'button';
+    enviar.addEventListener('click', async () => {
+      enviar.disabled = true;
+      const ok = await guardarDiego(f, {subasta: voces.slice(), dador: f.dador, texto: txt.value.trim(), por: yo, ts: Date.now()});
+      if (ok) { estado.diegoEditando = null; avisar('Respuesta enviada.'); pintar(); abrir(f.id, true); } else enviar.disabled = false;
+    });
+    const acc = el('div', 'acciones'); acc.append(deshacer, borrar);
+    const acc2 = el('div', 'acciones');
+    if (resp) { const cancelar = el('button', 'boton sec', 'Cancelar'); cancelar.type = 'button'; cancelar.addEventListener('click', () => { estado.diegoEditando = null; abrir(f.id, true); }); acc2.appendChild(cancelar); }
+    acc2.appendChild(enviar);
+    fm.append(el('h4', '', 'Subasta ideal'), tabla, caja2, acc, el('h4', '', 'Comentario'), txt, acc2);
+    pintarF();
+    return fm;
+  }
+  function aplicarRol() {
+    const permitidas = ROL === 'diego' ? ['diego', 'sistema'] : null;
+    document.querySelectorAll('[data-vista]').forEach((b) => { b.hidden = !!permitidas && !permitidas.includes(b.dataset.vista); });
+    $('#cargar').hidden = ROL === 'diego';
+    if (permitidas && !permitidas.includes(estado.vista)) ir('diego');
+  }
+
   // ---------------- práctica: una pregunta a la vez, sin reloj ----------------
-  const P = {activa: false, cola: [], i: 0, bien: 0, respuesta: null};
+  const P = {activa: false, cola: [], i: 0, bien: 0, respuesta: null, tema: null};
   const preguntas = () => F.filter((f) => f.estado === 'solucionada').flatMap((f) => f.practica.map((p) => ({...p, f})));
   const ORD = ['♣', '♦', '♥', '♠', 'ST'];
   const valor = (c) => { const m = /^([1-7])(♣|♦|♥|♠|ST)$/.exec(c || ''); return m ? (+m[1] - 1) * 5 + ORD.indexOf(m[2]) : -1; };
@@ -765,20 +994,24 @@
       $('#sub-vista').textContent = `${todas.length} ${todas.length === 1 ? 'pregunta' : 'preguntas'} de manos solucionadas`;
       const ini = el('div', 'pr-inicio');
       if (P.cola.length && P.i >= P.cola.length) {
-        ini.append(el('h2', '', `Acertaste ${P.bien} de ${P.cola.length}`), el('p', '', 'Las preguntas salen de las manos que marcaron como solucionadas.'));
-        const acc = el('div', 'acciones'); const b1 = el('button', 'boton', 'Otra vez'); b1.type = 'button'; b1.addEventListener('click', () => empezar());
-        const b2 = el('button', 'boton sec', 'Volver al resumen'); b2.type = 'button'; b2.addEventListener('click', () => { P.cola = []; ir('resumen'); });
+        ini.append(el('h2', '', `Acertaste ${P.bien} de ${P.cola.length}`), el('p', '', nombreTema(P.tema)));
+        const acc = el('div', 'acciones'); const b1 = el('button', 'boton', 'Otra vez'); b1.type = 'button'; b1.addEventListener('click', () => empezar(P.tema));
+        const b2 = el('button', 'boton sec', 'Elegir otro tema'); b2.type = 'button'; b2.addEventListener('click', () => { P.cola = []; $('#vista').replaceChildren(); practica($('#vista')); });
         acc.append(b1, b2); ini.appendChild(acc);
       } else {
-        ini.append(el('h2', '', 'Practicar las manos solucionadas'), el('p', '', 'Ves tu mano y la subasta hasta tu turno, y eliges qué dirías o con qué carta sales. Sin reloj. Cualquiera de los dos puede responder desde el puesto que toque.'));
-        const b = el('button', 'boton', todas.length ? `Empezar (${todas.length})` : 'No hay preguntas todavía'); b.type = 'button'; b.disabled = !todas.length; b.addEventListener('click', () => empezar());
-        ini.appendChild(b);
+        ini.append(el('h2', '', '¿Qué quieres practicar?'));
+        const temas = el('div', 'temas');
+        const opcion = (txt, n, tema) => { const b = el('button', 'tema-op'); b.type = 'button'; b.disabled = !n; const t = el('b'); t.appendChild(palos(txt)); b.append(t, el('span', 'sub', `${n} ${n === 1 ? 'pregunta' : 'preguntas'}`)); b.addEventListener('click', () => empezar(tema)); temas.appendChild(b); };
+        opcion('Todo al azar', todas.length, null);
+        const ids = [...new Set(todas.map((x) => x.tema || ''))];
+        ids.sort((a, b) => nombreTema(a).localeCompare(nombreTema(b))).forEach((id) => opcion(nombreTema(id), todas.filter((x) => (x.tema || '') === id).length, id || '__sin'));
+        ini.appendChild(temas);
       }
       cont.appendChild(ini); v.appendChild(cont); return;
     }
     const p = P.cola[P.i]; const subasta = p.tipo === 'subasta'; const yoA = p.asiento;
     $('#sub-vista').textContent = `${p.f.torneo}, mano ${p.f.mano}`;
-    const cab = el('div', 'pr-cab'); cab.append(el('b', '', `Pregunta ${P.i + 1} de ${P.cola.length}`), el('span', 'etq', subasta ? 'Subasta' : 'Salida'), el('span', 'espacio'));
+    const cab = el('div', 'pr-cab'); const et = el('span', 'etq'); et.appendChild(palos(p.tema ? nombreTema(p.tema) : subasta ? 'Subasta' : 'Salida')); cab.append(el('b', '', `Pregunta ${P.i + 1} de ${P.cola.length}`), et, el('span', 'espacio'));
     const salir = el('button', 'boton sec', 'Terminar'); salir.type = 'button'; salir.addEventListener('click', () => { P.activa = false; P.cola = []; pintar(); }); cab.appendChild(salir);
     const prog = el('div', 'pr-prog'); const pi = el('i'); pi.style.width = `${P.i / P.cola.length * 100}%`; prog.appendChild(pi);
     const mesaP = el('div', 'pr-mesa'); const izq = el('div', 'pr-izq');
@@ -815,7 +1048,7 @@
     });
     return c;
   }
-  function cajaJ(antes) {
+  function cajaJ(antes, alElegir = responder) {
     // caja de subasta en dos pasos: primero el nivel, después el palo; solo lo legal queda activo
     const piso = Math.max(-1, ...antes.map(valor));
     let ult = -1; for (let i = antes.length - 1; i >= 0; i--) if (antes[i] !== 'Paso') { ult = i; break; }
@@ -823,7 +1056,7 @@
     const b = el('div', 'j-caja-b');
     const esp = el('div', 'j-fila esp');
     [['Paso', 'paso', true], ['X', 'x', rival && valor(antes[ult]) >= 0], ['XX', 'xx', rival && antes[ult] === 'X']].forEach(([t, k, ok]) => {
-      const x = el('button', k, t); x.type = 'button'; x.disabled = !ok; x.addEventListener('click', () => responder(t)); esp.appendChild(x);
+      const x = el('button', k, t); x.type = 'button'; x.disabled = !ok; x.addEventListener('click', () => alElegir(t)); esp.appendChild(x);
     });
     const niv = el('div', 'j-fila niv'); const pal = el('div', 'j-fila pal');
     pal.appendChild(el('div', 'j-pista', 'Elige un nivel'));
@@ -832,7 +1065,7 @@
       x.addEventListener('click', () => {
         niv.querySelectorAll('button').forEach((y) => y.setAttribute('aria-pressed', String(y === x)));
         pal.replaceChildren();
-        ORD.forEach((s) => { const y = el('button', s === '♥' || s === '♦' ? 'r' : '', s); y.type = 'button'; y.disabled = valor(`${n}${s}`) <= piso; y.setAttribute('aria-label', `${n} ${s}`); y.addEventListener('click', () => responder(`${n}${s}`)); pal.appendChild(y); });
+        ORD.forEach((s) => { const y = el('button', s === '♥' || s === '♦' ? 'r' : '', s); y.type = 'button'; y.disabled = valor(`${n}${s}`) <= piso; y.setAttribute('aria-label', `${n} ${s}`); y.addEventListener('click', () => alElegir(`${n}${s}`)); pal.appendChild(y); });
       });
       niv.appendChild(x);
     }
@@ -849,8 +1082,10 @@
     r.append(t, sig);
     return r;
   }
-  function empezar() {
-    P.cola = preguntas().sort(() => Math.random() - .5); P.i = 0; P.bien = 0; P.respuesta = null; P.activa = P.cola.length > 0;
+  function nombreTema(id) { if (!id || id === '__sin') return 'Sin categoría'; const fi = SISTEMA.find((x) => x.id === id); return fi ? fi.titulo : id; }
+  function empezar(tema) {
+    P.tema = tema || null;
+    P.cola = preguntas().filter((x) => !tema || (tema === '__sin' ? !x.tema : x.tema === tema)).sort(() => Math.random() - .5); P.i = 0; P.bien = 0; P.respuesta = null; P.activa = P.cola.length > 0;
     $('#vista').replaceChildren(); practica($('#vista'));
   }
   function responder(r) {
@@ -875,6 +1110,8 @@
     conexion('local', 'Prueba local', 'Manos de ejemplo, solo en este navegador');
     const sc = document.createElement('script'); sc.src = 'ejemplos.js';
     sc.onload = () => { FICHAS = window.EJEMPLOS || []; TORNEOS = window.TORNEOS || []; armar(); refrescar(); };
+    const sc2 = document.createElement('script'); sc2.src = 'sistema.js'; sc2.onload = () => { SISTEMA = window.SISTEMA || []; refrescar(); }; document.body.appendChild(sc2);
+    aplicarRol();
     document.body.appendChild(sc);
   } else iniciarFirebase();
   pintar();
