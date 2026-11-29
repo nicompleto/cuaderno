@@ -889,7 +889,7 @@
     if (!fs2.length) l.appendChild(el('div', 'vacio', 'Nada por aquí.'));
     fs2.forEach((f) => {
       const r = el('button', 'fila'); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
-      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.ayuda ? '' : ' vacia'), f.ayuda || `${f.torneo}, error de ${f.tipo.toLowerCase()}`));
+      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || `Error de ${f.tipo.toLowerCase()}`));
       const chips = el('span', 'chips'); chips.appendChild(el('span', 'etq', f.torneo));
       if (tab === 'respondidas' && ROL !== 'diego' && !(f.vistoDiego || {})[yo]) chips.appendChild(el('span', 'etq conf', 'Falta que la veas'));
       r.appendChild(chips);
@@ -906,15 +906,7 @@
   function bloqueDiego(f) {
     const caja = el('div', 'dg');
     const resp = DIEGO[f.id];
-    // pregunta
-    if (ROL === 'diego' || f.diegoResuelta) { const p = el('div', 'concl-txt' + (f.ayuda ? '' : ' vacia')); p.textContent = f.ayuda || 'Sin pregunta escrita.'; caja.append(el('h4', '', 'Pregunta'), p); }
-    else {
-      const q = el('textarea', 'nota diego'); q.id = 'ayuda-' + f.id; q.value = f.ayuda || ''; q.placeholder = 'La pregunta para Diego. Se guarda sola.';
-      const okQ = el('div', 'guardado');
-      autoguardar(q, okQ, () => f.ayuda, (txt) => ({ayuda: txt}), f, () => { okQ.textContent = 'Guardado'; });
-      caja.append(el('h4', '', 'Pregunta'), q, okQ);
-    }
-    // respuesta de Diego
+    // la duda va en la conclusión de la mano; aquí solo va la respuesta de Diego
     if (ROL === 'diego' && !f.diegoResuelta && (!resp || estado.diegoEditando === f.id)) { caja.appendChild(formDiego(f, resp)); return caja; }
     if (!resp) { caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.')); return caja; }
     const r = el('div', 'dg-resp'); r.appendChild(el('h4', '', 'Subasta ideal según Diego'));
