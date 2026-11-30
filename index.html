@@ -753,7 +753,7 @@
     const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano}, error de ${f.tipo.toLowerCase()}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : f.estado === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
     c.appendChild(tt);
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
-    bloque('Las cuatro manos', mesa(f));
+    if (f.jugadas && f.jugadas.length) bloque('Las cuatro manos y la jugada', visorJugada(f)); else bloque('Las cuatro manos', mesa(f));
     const res = f.resultado ? el('div', 'guardado') : null; if (res) res.appendChild(palos(f.resultado));
     bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'), ...(res ? [res] : []));
     // subasta correcta: la arma quien propone marcarla como solucionada y la confirma el otro
@@ -770,7 +770,6 @@
       bloque('Subasta correcta', caja);
     }
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
-    if (f.jugadas && f.jugadas.length) bloque('La jugada', visorJugada(f));
     bloque('Descripción', conclusion(f));
     if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
     if (f.estado === 'solucionada') {
@@ -836,13 +835,13 @@
       else {
         const a = J[paso - 1]; const t = el('span');
         t.append(`Baza ${Math.floor((paso - 1) / 4) + 1} · ${NOM[a.lado]} juega `); t.appendChild(palos(a.carta)); info.appendChild(t);
-        if (a.nota) { const n = el('div', 'jg-nota'); n.appendChild(palos(a.nota)); info.appendChild(n); }
+        baza.filter((x) => x.nota).forEach((x) => { const n = el('div', 'jg-nota'); n.appendChild(palos(x.nota)); info.appendChild(n); });
       }
       atras.disabled = inicioB.disabled = paso === 0; adelante.disabled = finB.disabled = paso === J.length;
       estado.jugadaPaso = {...(estado.jugadaPaso || {}), [f.id]: paso};
     };
     const boton = (txt, etiqueta, fn) => { const b = el('button', 'boton sec', txt); b.type = 'button'; b.setAttribute('aria-label', etiqueta); b.addEventListener('click', fn); return b; };
-    const parar = () => { clearInterval(timer); timer = null; ver.textContent = 'Ver jugada'; };
+    const parar = () => { clearInterval(timer); timer = null; ver.textContent = paso > 0 && paso < J.length ? 'Seguir' : 'Ver jugada'; };
     const inicioB = boton('⏮', 'Al comienzo', () => { parar(); paso = 0; pintarJ(false); });
     const atras = boton('◀', 'Carta anterior', () => { parar(); paso = Math.max(0, paso - 1); pintarJ(false); });
     const adelante = boton('▶', 'Carta siguiente', () => { parar(); paso = Math.min(J.length, paso + 1); pintarJ(true); });
@@ -851,7 +850,7 @@
       if (timer) { parar(); return; }
       if (paso >= J.length) paso = 0;
       ver.textContent = 'Pausa';
-      timer = setInterval(() => { if (!caja.isConnected || paso >= J.length) { parar(); return; } paso++; pintarJ(true); }, 1100);
+      timer = setInterval(() => { if (!caja.isConnected || paso >= J.length) { parar(); return; } paso++; pintarJ(true); if (J[paso - 1].nota || paso >= J.length) parar(); }, 1100);
     });
     ver.classList.remove('sec');
     ctrl.append(inicioB, atras, adelante, finB, el('span', 'espacio'), ver);
