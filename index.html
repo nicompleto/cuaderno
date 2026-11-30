@@ -691,9 +691,11 @@
   const ASIENTO = {N: 'Belén', S: 'Nico'};
   function mesa(f) {
     const m = el('div', 'mesa');
+    // puestos de la pareja: Norte-Sur salvo que la mano diga que jugaron en Este-Oeste
+    const nos = f.linea === 'EO' ? {E: 'nosotros', O: 'nosotros'} : f.linea === 'NS' ? {N: 'nosotros', S: 'nosotros'} : ASIENTO;
     [['N', 'ln'], ['O', 'lo'], ['E', 'le'], ['S', 'ls']].forEach(([lado, cls]) => {
-      const d = el('div', `lado-m ${cls}` + (ASIENTO[lado] ? ' nosotros' : ''));
-      d.appendChild(el('div', 'nom', ASIENTO[lado] ? `${NOM[lado]}, ${ASIENTO[lado]}` : NOM[lado]));
+      const d = el('div', `lado-m ${cls}` + (nos[lado] ? ' nosotros' : ''));
+      d.appendChild(el('div', 'nom', nos[lado] ? `${NOM[lado]}, ${nos[lado]}` : NOM[lado]));
       f.manos[lado].forEach((c, i) => { const p = el('div', 'p'); p.append(el('i', i === 1 || i === 2 ? 'rojo' : '', SIM[i]), c || '—'); d.appendChild(p); });
       m.appendChild(d);
     });
@@ -721,7 +723,8 @@
     c.appendChild(tt);
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
     bloque('Las cuatro manos', mesa(f));
-    bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'));
+    const res = f.resultado ? el('div', 'guardado') : null; if (res) res.appendChild(palos(f.resultado));
+    bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'), ...(res ? [res] : []));
     // subasta correcta: la arma quien propone marcarla como solucionada y la confirma el otro
     if (estado.proponiendo === f.id) {
       const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
