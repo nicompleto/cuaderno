@@ -183,6 +183,22 @@
   .fila.espera:hover, .fila.espera[aria-selected="true"] { background: color-mix(in srgb, var(--aviso) 22%, var(--panel)); }
   .etq.conf.fuerte { background: var(--aviso); border-color: var(--aviso); color: #1c1503; font-weight: 600; }
   .pronto { margin-left: auto; font-size: 11px; color: var(--tenue); border: 1px solid var(--linea); border-radius: 999px; padding: 0 7px; }
+  .bbo-sub { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; background: var(--hundido); border-radius: 10px; padding: 6px; max-width: 340px; }
+  .bbo-h { text-align: center; font-size: 13px; font-weight: 600; color: var(--apagado); padding: 2px 0; }
+  .bbo-c { text-align: center; font-size: 15px; font-weight: 600; padding: 4px 0; min-height: 32px; border-radius: 6px; background: var(--panel); border: 1px solid var(--linea); color: var(--tinta); }
+  .bbo-c.paso { font-weight: 400; color: var(--apagado); background: transparent; border-color: transparent; }
+  .bbo-c.vacia { background: transparent; border-color: transparent; }
+  button.bbo-c { font: inherit; font-weight: 600; cursor: pointer; }
+  button.bbo-c.paso { font-weight: 400; }
+  button.bbo-c:hover { border-color: var(--tenue); }
+  .bbo-c.sel { outline: 2px solid var(--acento); outline-offset: 1px; }
+  .bbo-c.mala { border-color: var(--mal); color: var(--mal); }
+  .bbo-c.mas { border-style: dashed; border-color: var(--tenue); color: var(--tenue); background: transparent; }
+  .armador { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
+  .arm-der { display: grid; gap: 8px; }
+  .arm-der .j-caja-b { max-width: none; padding: 8px; }
+  .arm-der .j-caja-b button { font-size: 15px; padding: 5px 0; }
+  .mala-txt { color: var(--mal); margin-top: 6px; }
   .dia { padding: 8px 16px; font-size: 12px; font-weight: 600; color: var(--tenue); background: var(--hundido); border-bottom: 1px solid var(--linea); }
   .fila { display: grid; grid-template-columns: 18px 70px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--linea); cursor: pointer; width: 100%; background: none; text-align: left; }
   .fila:last-child { border-bottom: 0; }
@@ -313,6 +329,7 @@
     .mesa { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "n n" "o e" "s s"; }
     .centro { display: none; }
     .pr-mesa { grid-template-columns: minmax(0, 1fr); }
+    .armador { grid-template-columns: minmax(0, 1fr); }
     .pr-consigna { font-size: 18px; }
     .sis-aperturas .sis-fila { grid-template-columns: 96px minmax(0, 1fr); }
     .sis-aperturas .sis-fila .chips { grid-column: 2; }
@@ -703,17 +720,17 @@
     c.appendChild(tt);
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
     bloque('Las cuatro manos', mesa(f));
-    bloque('La subasta', f.subasta ? tablaSubasta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'));
+    bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'));
     // subasta correcta: la arma quien propone marcarla como solucionada y la confirma el otro
     if (estado.proponiendo === f.id) {
       const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
-      caja.append(el('div', 'sub', 'Arma la subasta que debieron hacer, voz por voz. Tu pareja la va a ver antes de confirmar.'), armador(f.dador, estado.armado));
+      caja.append(el('div', 'sub', 'Toca una voz para cambiarla, o el + para agregar. Tu pareja la va a ver antes de confirmar.'), armador(f.dador, estado.armado));
       bloque('Subasta correcta', caja);
     } else if (f.propuesta && f.propuesta.accion === 'solucionada' && f.propuesta.subasta) {
-      const caja = el('div', 'dg-resp propuesta-subasta'); caja.append(tablaSubasta(f.dador, f.propuesta.subasta), el('div', 'guardado', `Propuesta por ${nombre(f.propuesta.por) === 'Tú' ? 'ti' : nombre(f.propuesta.por)}`));
+      const caja = el('div', 'dg-resp propuesta-subasta'); caja.append(subastaCompacta(f.dador, f.propuesta.subasta), el('div', 'guardado', `Propuesta por ${nombre(f.propuesta.por) === 'Tú' ? 'ti' : nombre(f.propuesta.por)}`));
       bloque('Subasta correcta (por confirmar)', caja);
     } else if (f.subastaCorrecta) {
-      const caja = el('div'); caja.append(tablaSubasta(f.dador, f.subastaCorrecta));
+      const caja = el('div'); caja.append(subastaCompacta(f.dador, f.subastaCorrecta));
       if (f.subastaPor) caja.appendChild(el('div', 'guardado', `Propuesta por ${nombre(f.subastaPor) === 'Tú' ? 'ti' : nombre(f.subastaPor)} y confirmada por los dos`));
       bloque('Subasta correcta', caja);
     }
@@ -812,6 +829,7 @@
     if (estado.proponiendo === f.id) {
       const enviar = boton('Proponer como solucionada', 'ok', async () => {
         if (!estado.armado.length) { avisar('Arma primero la subasta correcta.'); return; }
+        if (malasDe(estado.armado).size) { avisar('Hay voces en rojo que no son válidas.'); return; }
         const voces = estado.armado.slice(); estado.proponiendo = null; estado.armado = [];
         await proponer('solucionada', {subasta: voces});
       });
@@ -820,12 +838,12 @@
       p.append(acc);
       return;
     }
-    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.armado = (f.subastaCorrecta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
+    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
     if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => proponer('ayuda')));
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Para marcarla como solucionada o mandarla a Diego, confirman los dos.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
@@ -941,7 +959,7 @@
     if (ROL === 'diego' && !f.diegoResuelta && (!resp || estado.diegoEditando === f.id)) { caja.appendChild(formDiego(f, resp)); return caja; }
     if (!resp) { caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.')); return caja; }
     const r = el('div', 'dg-resp'); r.appendChild(el('h4', '', 'Subasta ideal según Diego'));
-    r.appendChild(resp.subasta && resp.subasta.length ? tablaSubasta(resp.dador || f.dador, resp.subasta) : el('div', 'sub', 'Sin subasta.'));
+    r.appendChild(resp.subasta && resp.subasta.length ? subastaCompacta(resp.dador || f.dador, resp.subasta) : el('div', 'sub', 'Sin subasta.'));
     if (resp.texto) { r.appendChild(el('h4', '', 'Comentario de Diego')); const t = el('div', 'concl-txt'); t.textContent = resp.texto; r.appendChild(t); }
     r.appendChild(el('div', 'guardado', `Respondió ${hace(resp.ts)}`));
     caja.appendChild(r);
@@ -970,43 +988,64 @@
     caja.appendChild(conf);
     return caja;
   }
-  // formulario de Diego: arma la subasta ideal voz por voz con la caja de subasta, y un texto
-  // arma una subasta voz por voz con la caja de subasta; 'voces' es el arreglo que se va llenando
+  // subasta compacta como en BBO: grilla O-N-E-S con una casilla por voz
+  function subastaCompacta(dador, voces, opts = {}) {
+    const t = el('div', 'bbo-sub'); const orden = ['O', 'N', 'E', 'S'];
+    orden.forEach((x) => t.appendChild(el('div', 'bbo-h', x)));
+    for (let i = 0; i < orden.indexOf(dador); i++) t.appendChild(el('div', 'bbo-c vacia'));
+    voces.forEach((v, i) => {
+      const c = el(opts.onSel ? 'button' : 'div', 'bbo-c' + (v === 'Paso' ? ' paso' : '') + (opts.sel === i ? ' sel' : '') + (opts.malas && opts.malas.has(i) ? ' mala' : ''));
+      if (opts.onSel) { c.type = 'button'; c.setAttribute('aria-label', 'Cambiar ' + v); c.addEventListener('click', () => opts.onSel(i)); }
+      c.appendChild(palos(v)); t.appendChild(c);
+    });
+    if (opts.onSel) { const c = el('button', 'bbo-c mas' + (opts.sel === voces.length ? ' sel' : ''), '+'); c.type = 'button'; c.setAttribute('aria-label', 'Agregar voz'); c.addEventListener('click', () => opts.onSel(voces.length)); t.appendChild(c); }
+    return t;
+  }
+  // voces que dejaron de ser válidas después de cambiar una anterior
+  function malasDe(voces) {
+    const m = new Set(); let piso = -1, ult = -1;
+    voces.forEach((v, i) => {
+      if (v === 'Paso') return;
+      if (v === 'X') { if (!(ult >= 0 && (i - ult) % 2 === 1 && valor(voces[ult]) >= 0)) m.add(i); }
+      else if (v === 'XX') { if (!(ult >= 0 && (i - ult) % 2 === 1 && voces[ult] === 'X')) m.add(i); }
+      else { const x = valor(v); if (x <= piso) m.add(i); else piso = x; }
+      ult = i;
+    });
+    return m;
+  }
+  // editor: se toca una casilla y se cambia con la caja de subasta; el resto queda igual. 'voces' se modifica en el lugar.
   function armador(dador, voces) {
-    const caja = el('div', 'armador'); const tabla = el('div'); const botones = el('div');
+    let sel = voces.length;
+    const caja = el('div', 'armador'); const izq = el('div', 'arm-izq'); const der = el('div', 'arm-der');
     const pintarA = () => {
-      tabla.replaceChildren(voces.length ? tablaSubasta(dador, voces) : el('div', 'sub', `Empieza ${NOM[dador]}.`));
-      botones.replaceChildren(cajaJ(voces, (vz) => { voces.push(vz); pintarA(); }));
+      const malas = malasDe(voces);
+      izq.replaceChildren(subastaCompacta(dador, voces, {sel, malas, onSel: (i) => { sel = i; pintarA(); }}));
+      if (malas.size) izq.appendChild(el('div', 'sub mala-txt', 'Las voces en rojo ya no son válidas: cámbialas o borra desde ahí.'));
+      const cab = el('div', 'sub'); cab.appendChild(palos(sel < voces.length ? 'Cambiando la voz ' + (sel + 1) + ' (' + voces[sel] + ')' : 'Agregando una voz al final'));
+      der.replaceChildren(cab);
+      der.appendChild(cajaJ(voces.slice(0, sel), (vz) => { if (sel < voces.length) voces[sel] = vz; else voces.push(vz); sel = Math.min(sel + 1, voces.length); pintarA(); }));
+      const bb = el('button', 'boton sec', 'Borrar desde aquí'); bb.type = 'button'; bb.disabled = sel >= voces.length;
+      bb.addEventListener('click', () => { voces.length = sel; pintarA(); });
+      const acc = el('div', 'acciones'); acc.appendChild(bb); der.appendChild(acc);
     };
-    const deshacer = el('button', 'boton sec', 'Deshacer'); deshacer.type = 'button'; deshacer.addEventListener('click', () => { voces.pop(); pintarA(); });
-    const borrar = el('button', 'boton sec', 'Borrar'); borrar.type = 'button'; borrar.addEventListener('click', () => { voces.length = 0; pintarA(); });
-    const acc = el('div', 'acciones'); acc.append(deshacer, borrar);
-    caja.append(tabla, botones, acc); pintarA();
+    caja.append(izq, der); pintarA();
     return caja;
   }
   function formDiego(f, resp) {
     const fm = el('div', 'dg-form');
-    const voces = resp && resp.subasta ? resp.subasta.slice() : [];
-    const tabla = el('div'); const caja2 = el('div');
-    const pintarF = () => {
-      tabla.replaceChildren(voces.length ? tablaSubasta(f.dador, voces) : el('div', 'sub', `Empieza ${NOM[f.dador]}.`));
-      caja2.replaceChildren(cajaJ(voces, (vz) => { voces.push(vz); pintarF(); }));
-    };
-    const deshacer = el('button', 'boton sec', 'Deshacer'); deshacer.type = 'button'; deshacer.addEventListener('click', () => { voces.pop(); pintarF(); });
-    const borrar = el('button', 'boton sec', 'Borrar'); borrar.type = 'button'; borrar.addEventListener('click', () => { voces.length = 0; pintarF(); });
+    if (!estado.dgVoces || estado.dgVocesDe !== f.id) { estado.dgVoces = resp && resp.subasta ? resp.subasta.slice() : (f.subasta || []).slice(); estado.dgVocesDe = f.id; }
+    const voces = estado.dgVoces;
     const txt = el('textarea', 'nota'); txt.id = 'dg-texto-' + f.id; txt.value = (resp && resp.texto) || ''; txt.placeholder = 'Qué pasó en la mano y por qué esta subasta.';
     const enviar = el('button', 'boton', resp ? 'Guardar cambios' : 'Enviar respuesta'); enviar.type = 'button';
     enviar.addEventListener('click', async () => {
       enviar.disabled = true;
       const ok = await guardarDiego(f, {subasta: voces.slice(), dador: f.dador, texto: txt.value.trim(), por: yo, ts: Date.now()});
-      if (ok) { estado.diegoEditando = null; avisar('Respuesta enviada.'); pintar(); abrir(f.id, true); } else enviar.disabled = false;
+      if (ok) { estado.diegoEditando = null; estado.dgVoces = null; avisar('Respuesta enviada.'); pintar(); abrir(f.id, true); } else enviar.disabled = false;
     });
-    const acc = el('div', 'acciones'); acc.append(deshacer, borrar);
     const acc2 = el('div', 'acciones');
     if (resp) { const cancelar = el('button', 'boton sec', 'Cancelar'); cancelar.type = 'button'; cancelar.addEventListener('click', () => { estado.diegoEditando = null; abrir(f.id, true); }); acc2.appendChild(cancelar); }
     acc2.appendChild(enviar);
-    fm.append(el('h4', '', 'Subasta ideal'), tabla, caja2, acc, el('h4', '', 'Comentario'), txt, acc2);
-    pintarF();
+    fm.append(el('h4', '', 'Subasta ideal (toca una voz para cambiarla)'), armador(f.dador, voces), el('h4', '', 'Comentario'), txt, acc2);
     return fm;
   }
   function aplicarRol() {
