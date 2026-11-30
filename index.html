@@ -692,7 +692,8 @@
   function mesa(f) {
     const m = el('div', 'mesa');
     // puestos de la pareja: Norte-Sur salvo que la mano diga que jugaron en Este-Oeste
-    const nos = f.linea === 'EO' ? {E: 'nosotros', O: 'nosotros'} : f.linea === 'NS' ? {N: 'nosotros', S: 'nosotros'} : ASIENTO;
+    // por lo general Nico va en Este (o Sur) y Belén en Oeste (o Norte)
+    const nos = f.linea === 'EO' ? {E: 'Nico', O: 'Belén'} : ASIENTO;
     [['N', 'ln'], ['O', 'lo'], ['E', 'le'], ['S', 'ls']].forEach(([lado, cls]) => {
       const d = el('div', `lado-m ${cls}` + (nos[lado] ? ' nosotros' : ''));
       d.appendChild(el('div', 'nom', nos[lado] ? `${NOM[lado]}, ${nos[lado]}` : NOM[lado]));
