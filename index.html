@@ -232,6 +232,31 @@
   .propuesta b { font-weight: 600; }
   .det-titulo h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.01em; }
   .bloque h3 { margin: 0 0 8px; font-size: 12px; font-weight: 600; color: var(--tenue); }
+  .jugada { display: grid; gap: 10px; }
+  .jg-mesa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); grid-template-areas: ". n ." "o c e" ". s ."; gap: 8px; background: var(--hundido); border-radius: 12px; padding: 12px; }
+  .jg-mano { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.45; min-width: 0; }
+  .jg-mano .nom { font-size: 11px; color: var(--tenue); font-weight: 600; }
+  .jg-mano .p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .jg-mano .p i { font-style: normal; display: inline-block; width: 16px; }
+  .jg-mano.nosotros { border-color: var(--acento); }
+  .jg-N { grid-area: n; } .jg-O { grid-area: o; } .jg-E { grid-area: e; } .jg-S { grid-area: s; }
+  .jg-centro { grid-area: c; position: relative; min-height: 150px; border-radius: 10px; background: color-mix(in srgb, var(--acento) 12%, var(--panel)); border: 1px solid var(--linea); }
+  .jg-carta { position: absolute; background: #fbfbf7; color: #16181b; border-radius: 6px; padding: 4px 9px; font-weight: 700; font-size: 16px; box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+  .jg-carta .rojo { color: #c8323a; }
+  .jg-cN { top: 8px; left: 50%; transform: translateX(-50%); } .jg-cS { bottom: 26px; left: 50%; transform: translateX(-50%); }
+  .jg-cO { left: 8px; top: 45%; transform: translateY(-50%); } .jg-cE { right: 8px; top: 45%; transform: translateY(-50%); }
+  .jg-carta.gana { outline: 3px solid var(--acento); }
+  .jg-cN.entra { animation: entraN .35s ease-out; } .jg-cS.entra { animation: entraS .35s ease-out; }
+  .jg-cO.entra { animation: entraO .35s ease-out; } .jg-cE.entra { animation: entraE .35s ease-out; }
+  @keyframes entraN { from { transform: translate(-50%, -40px); opacity: 0; } }
+  @keyframes entraS { from { transform: translate(-50%, 40px); opacity: 0; } }
+  @keyframes entraO { from { transform: translate(-40px, -50%); opacity: 0; } }
+  @keyframes entraE { from { transform: translate(40px, -50%); opacity: 0; } }
+  .jg-cuenta { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font-size: 11px; color: var(--apagado); }
+  .jg-info { min-height: 44px; font-size: 14px; }
+  .jg-nota { margin-top: 6px; background: var(--aviso-suave); border-left: 3px solid var(--aviso); border-radius: 0 8px 8px 0; padding: 6px 10px; }
+  .jg-ctrl { display: flex; gap: 6px; align-items: center; }
+  .jg-ctrl .boton { padding: 6px 10px; }
   .mesa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". n ." "o c e" ". s ."; gap: 8px; background: var(--hundido); border-radius: 12px; padding: 12px; }
   .lado-m { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.45; min-width: 0; }
   .lado-m .nom { font-size: 11px; color: var(--tenue); font-weight: 600; }
@@ -331,13 +356,14 @@
     .fl-v { grid-column: 2; text-align: left; }
     .mesa { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "n n" "o e" "s s"; }
     .centro { display: none; }
+    .jg-mesa { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: "n n" "c c" "o e" "s s"; }
     .pr-mesa { grid-template-columns: minmax(0, 1fr); }
     .armador { grid-template-columns: minmax(0, 1fr); }
     .pr-consigna { font-size: 18px; }
     .sis-aperturas .sis-fila { grid-template-columns: 96px minmax(0, 1fr); }
     .sis-aperturas .sis-fila .chips { grid-column: 2; }
   }
-  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
@@ -692,11 +718,12 @@
   const SIM = ['♠', '♥', '♦', '♣'];
   const NOM = {N: 'Norte', E: 'Este', S: 'Sur', O: 'Oeste'};
   const ASIENTO = {N: 'Belén', S: 'Nico'};
+  // puestos de la pareja: Norte-Sur salvo que la mano diga que jugaron en Este-Oeste
+  // por lo general Nico va en Este (o Sur) y Belén en Oeste (o Norte)
+  const nosDe = (f) => (f.linea === 'EO' ? {E: 'Nico', O: 'Belén'} : ASIENTO);
   function mesa(f) {
     const m = el('div', 'mesa');
-    // puestos de la pareja: Norte-Sur salvo que la mano diga que jugaron en Este-Oeste
-    // por lo general Nico va en Este (o Sur) y Belén en Oeste (o Norte)
-    const nos = f.linea === 'EO' ? {E: 'Nico', O: 'Belén'} : ASIENTO;
+    const nos = nosDe(f);
     [['N', 'ln'], ['O', 'lo'], ['E', 'le'], ['S', 'ls']].forEach(([lado, cls]) => {
       const d = el('div', `lado-m ${cls}` + (nos[lado] ? ' nosotros' : ''));
       d.appendChild(el('div', 'nom', nos[lado] ? `${NOM[lado]}, ${nos[lado]}` : NOM[lado]));
@@ -743,6 +770,7 @@
       bloque('Subasta correcta', caja);
     }
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
+    if (f.jugadas && f.jugadas.length) bloque('La jugada', visorJugada(f));
     bloque('Descripción', conclusion(f));
     if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
     if (f.estado === 'solucionada') {
@@ -768,6 +796,68 @@
     const d = $('#detalle'); d.classList.add('abierto'); d.setAttribute('aria-hidden', 'false');
     document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.id === id)));
     if (redibujo) c.scrollTop = scroll;
+  }
+  // visor de la jugada: baza por baza, con las cartas que quedan en cada mano y la baza en el centro
+  const RANGO = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];
+  const partir = (c) => ({r: c.slice(0, -1), s: c.slice(-1)});
+  function visorJugada(f) {
+    const J = f.jugadas; const nos = nosDe(f); const nuestra = (l) => !!nos[l];
+    const caja = el('div', 'jugada');
+    let paso = (estado.jugadaPaso || {})[f.id] || 0; let timer = null;
+    const mesaJ = el('div', 'jg-mesa'); const info = el('div', 'jg-info'); const ctrl = el('div', 'jg-ctrl');
+    const ganador = (baza) => {
+      let best = baza[0];
+      baza.forEach((x) => { const c = partir(x.carta), b = partir(best.carta); if ((f.triunfo && c.s === f.triunfo && b.s !== f.triunfo) || (c.s === b.s && RANGO.indexOf(c.r) > RANGO.indexOf(b.r))) best = x; });
+      return best;
+    };
+    const pintarJ = (anim) => {
+      const jugadas = J.slice(0, paso);
+      const inicio = paso ? Math.floor((paso - 1) / 4) * 4 : 0; const baza = J.slice(inicio, paso);
+      mesaJ.replaceChildren();
+      ['N', 'O', 'E', 'S'].forEach((l) => {
+        const d = el('div', 'jg-mano jg-' + l + (nuestra(l) ? ' nosotros' : ''));
+        d.appendChild(el('div', 'nom', nos[l] ? `${NOM[l]}, ${nos[l]}` : NOM[l]));
+        SIM.forEach((sim, i) => {
+          const quedan = (f.manos[l][i].match(/10|[AKQJ2-9]/g) || []).filter((r) => !jugadas.some((x) => x.lado === l && x.carta === r + sim));
+          const fila = el('div', 'p'); fila.append(el('i', i === 1 || i === 2 ? 'rojo' : '', sim), quedan.join(' ') || '—'); d.appendChild(fila);
+        });
+        mesaJ.appendChild(d);
+      });
+      const centro = el('div', 'jg-centro');
+      baza.forEach((x, k) => { const c = el('span', 'jg-carta jg-c' + x.lado + (anim && k === baza.length - 1 ? ' entra' : '')); c.appendChild(palos(x.carta)); centro.appendChild(c); });
+      if (baza.length === 4) { const g = ganador(baza); const c = centro.querySelector('.jg-c' + g.lado); if (c) c.classList.add('gana'); }
+      // bazas ganadas por cada lado
+      let nosotros = 0, rivales = 0;
+      for (let i = 0; i + 4 <= paso; i += 4) { if (nuestra(ganador(J.slice(i, i + 4)).lado)) nosotros++; else rivales++; }
+      centro.appendChild(el('span', 'jg-cuenta', `Nosotros ${nosotros} · Rivales ${rivales}`));
+      mesaJ.appendChild(centro);
+      info.replaceChildren();
+      if (!paso) info.appendChild(el('span', '', `Sale ${NOM[J[0].lado]}. Toca ▶ para avanzar carta por carta.`));
+      else {
+        const a = J[paso - 1]; const t = el('span');
+        t.append(`Baza ${Math.floor((paso - 1) / 4) + 1} · ${NOM[a.lado]} juega `); t.appendChild(palos(a.carta)); info.appendChild(t);
+        if (a.nota) { const n = el('div', 'jg-nota'); n.appendChild(palos(a.nota)); info.appendChild(n); }
+      }
+      atras.disabled = inicioB.disabled = paso === 0; adelante.disabled = finB.disabled = paso === J.length;
+      estado.jugadaPaso = {...(estado.jugadaPaso || {}), [f.id]: paso};
+    };
+    const boton = (txt, etiqueta, fn) => { const b = el('button', 'boton sec', txt); b.type = 'button'; b.setAttribute('aria-label', etiqueta); b.addEventListener('click', fn); return b; };
+    const parar = () => { clearInterval(timer); timer = null; ver.textContent = 'Ver jugada'; };
+    const inicioB = boton('⏮', 'Al comienzo', () => { parar(); paso = 0; pintarJ(false); });
+    const atras = boton('◀', 'Carta anterior', () => { parar(); paso = Math.max(0, paso - 1); pintarJ(false); });
+    const adelante = boton('▶', 'Carta siguiente', () => { parar(); paso = Math.min(J.length, paso + 1); pintarJ(true); });
+    const finB = boton('⏭', 'Al final', () => { parar(); paso = J.length; pintarJ(false); });
+    const ver = boton('Ver jugada', 'Reproducir la jugada', () => {
+      if (timer) { parar(); return; }
+      if (paso >= J.length) paso = 0;
+      ver.textContent = 'Pausa';
+      timer = setInterval(() => { if (!caja.isConnected || paso >= J.length) { parar(); return; } paso++; pintarJ(true); }, 1100);
+    });
+    ver.classList.remove('sec');
+    ctrl.append(inicioB, atras, adelante, finB, el('span', 'espacio'), ver);
+    caja.append(mesaJ, info, ctrl);
+    pintarJ(false);
+    return caja;
   }
   // la descripción se lee como texto fijo; con "Editar" se abre el cuadro, y se guarda con "Guardar"
   function conclusion(f) {
@@ -1263,7 +1353,12 @@
     $('#entrar').hidden = true; $('#usuario').textContent = 'Prueba local';
     conexion('local', 'Prueba local', 'Manos de ejemplo, solo en este navegador');
     const sc = document.createElement('script'); sc.src = 'ejemplos.js';
-    sc.onload = () => { FICHAS = window.EJEMPLOS || []; TORNEOS = window.TORNEOS || []; armar(); refrescar(); };
+    sc.onload = () => {
+      FICHAS = window.EJEMPLOS || []; TORNEOS = window.TORNEOS || []; armar(); refrescar();
+      // ?demo&archivo=x.json prueba con un archivo de manos de esta carpeta
+      const arch = new URLSearchParams(location.search).get('archivo');
+      if (arch && /^[\w.-]+\.json$/.test(arch)) fetch(arch).then((r) => r.json()).then((d) => { FICHAS = d.fichas || []; TORNEOS = d.torneos || [...new Map(FICHAS.map((x) => [x.fecha + x.torneo, {fecha: x.fecha, torneo: x.torneo}])).values()]; armar(); refrescar(); }).catch(() => avisar('No se pudo leer ' + arch));
+    };
     const sc2 = document.createElement('script'); sc2.src = 'sistema.js'; sc2.onload = () => { SISTEMA = window.SISTEMA || []; refrescar(); }; document.body.appendChild(sc2);
     aplicarRol();
     document.body.appendChild(sc);
