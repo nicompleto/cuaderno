@@ -844,9 +844,9 @@
       return;
     }
     if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
-    if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => proponer('ayuda')));
+    if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => guardar(f, {estado: 'ayuda', propuesta: null}).then((ok) => ok && avisar('Pasó a Diego.'))));
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
-    p.append(acc, el('div', 'sub', 'Para marcarla como solucionada o mandarla a Diego, confirman los dos.'));
+    p.append(acc, el('div', 'sub', 'Para marcarla como solucionada, confirman los dos.'));
   }
   function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
