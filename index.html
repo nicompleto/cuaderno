@@ -182,6 +182,12 @@
   .carpeta.gris { border-left-color: var(--linea); } .carpeta.gris .c-ico { background: var(--hundido); border-color: var(--tenue); } .carpeta.gris .c-ico::before { background: var(--tenue); }
   .carpeta.amarilla { border-left-color: var(--aviso); } .carpeta.amarilla .c-ico { background: var(--aviso-suave); border-color: var(--aviso); } .carpeta.amarilla .c-ico::before { background: var(--aviso); }
   .carpeta.amarilla summary { background: var(--aviso-suave); }
+  .fila.revisar { background: color-mix(in srgb, var(--mal) 8%, var(--panel)); box-shadow: inset 4px 0 0 var(--mal); }
+  .fila.revisar .tit { font-weight: 600; }
+  .fila.revisar:hover, .fila.revisar[aria-selected="true"] { background: color-mix(in srgb, var(--mal) 14%, var(--panel)); }
+  .fila.con-diego { opacity: .7; }
+  .etq.revisar { background: var(--mal); border-color: var(--mal); color: #fff; font-weight: 600; }
+  .etq.diego { border-color: color-mix(in srgb, var(--diego) 50%, transparent); color: var(--diego); }
   .fila.espera { background: var(--aviso-suave); box-shadow: inset 4px 0 0 var(--aviso); }
   .fila.espera:hover, .fila.espera[aria-selected="true"] { background: color-mix(in srgb, var(--aviso) 22%, var(--panel)); }
   .etq.conf.fuerte { background: var(--aviso); border-color: var(--aviso); color: #1c1503; font-weight: 600; }
@@ -257,6 +263,10 @@
   .jg-nota { margin-top: 6px; background: var(--aviso-suave); border-left: 3px solid var(--aviso); border-radius: 0 8px 8px 0; padding: 6px 10px; }
   .jg-ctrl { display: flex; gap: 6px; align-items: center; }
   .jg-ctrl .boton { padding: 6px 10px; }
+  .jg-ctrl .boton.jugar { background: var(--acento); color: #fff; padding: 8px 16px; font-size: 15px; }
+  .jg-play { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; display: grid; justify-items: center; gap: 4px; border: 0; background: none; cursor: pointer; color: var(--tinta); font-weight: 600; font-size: 14px; }
+  .jg-play-ico { width: 54px; height: 54px; border-radius: 50%; background: var(--acento); color: #fff; display: grid; place-items: center; font-size: 22px; padding-left: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
+  .jg-play:hover .jg-play-ico { transform: scale(1.06); }
   .mesa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". n ." "o c e" ". s ."; gap: 8px; background: var(--hundido); border-radius: 12px; padding: 12px; }
   .lado-m { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.45; min-width: 0; }
   .lado-m .nom { font-size: 11px; color: var(--tenue); font-weight: 600; }
@@ -700,10 +710,12 @@
         if (!deTipo.length) return;
         c.appendChild(el('div', 'dia', t));
         deTipo.forEach((f) => {
-          const r = el('button', 'fila' + (f.propuesta ? ' espera' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
+          const r = el('button', 'fila' + (f.propuesta ? ' espera' : f.estado === 'pendiente' ? ' revisar' : f.estado === 'ayuda' ? ' con-diego' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
           r.append(el('span', `estado e-${f.estado}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || 'Sin notas todavía'));
           const chips = el('span', 'chips');
           if (f.propuesta) chips.appendChild(ROL === 'diego' ? el('span', 'etq conf', 'Por confirmar') : f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', `Confirmar: ${f.propuesta.accion === 'ayuda' ? 'mandar a Diego' : 'solucionada'}`));
+          if (!f.propuesta && f.estado === 'pendiente') chips.appendChild(el('span', 'etq revisar', 'Por revisar'));
+          if (f.estado === 'ayuda') chips.appendChild(el('span', 'etq diego', 'Con Diego'));
           if (f.estado === 'solucionada' && f.practica.length) chips.appendChild(el('span', 'etq pr', `${f.practica.length} para practicar`));
           if (chips.childElementCount) r.appendChild(chips);
           r.addEventListener('click', () => abrir(f.id)); c.appendChild(r);
@@ -824,6 +836,7 @@
       });
       const centro = el('div', 'jg-centro');
       baza.forEach((x, k) => { const c = el('span', 'jg-carta jg-c' + x.lado + (anim && k === baza.length - 1 ? ' entra' : '')); c.appendChild(palos(x.carta)); centro.appendChild(c); });
+      if (!paso) { const pb = el('button', 'jg-play'); pb.type = 'button'; pb.setAttribute('aria-label', 'Ver la jugada'); pb.append(el('span', 'jg-play-ico', '▶'), el('span', '', 'Ver jugada')); pb.addEventListener('click', () => ver.click()); centro.appendChild(pb); }
       if (baza.length === 4) { const g = ganador(baza); const c = centro.querySelector('.jg-c' + g.lado); if (c) c.classList.add('gana'); }
       // bazas ganadas por cada lado
       let nosotros = 0, rivales = 0;
@@ -841,18 +854,20 @@
       estado.jugadaPaso = {...(estado.jugadaPaso || {}), [f.id]: paso};
     };
     const boton = (txt, etiqueta, fn) => { const b = el('button', 'boton sec', txt); b.type = 'button'; b.setAttribute('aria-label', etiqueta); b.addEventListener('click', fn); return b; };
-    const parar = () => { clearInterval(timer); timer = null; ver.textContent = paso > 0 && paso < J.length ? 'Seguir' : 'Ver jugada'; };
+    const parar = () => { clearInterval(timer); timer = null; ver.textContent = paso > 0 && paso < J.length ? '▶ Seguir' : '▶ Ver jugada'; };
     const inicioB = boton('⏮', 'Al comienzo', () => { parar(); paso = 0; pintarJ(false); });
     const atras = boton('◀', 'Carta anterior', () => { parar(); paso = Math.max(0, paso - 1); pintarJ(false); });
     const adelante = boton('▶', 'Carta siguiente', () => { parar(); paso = Math.min(J.length, paso + 1); pintarJ(true); });
     const finB = boton('⏭', 'Al final', () => { parar(); paso = J.length; pintarJ(false); });
-    const ver = boton('Ver jugada', 'Reproducir la jugada', () => {
+    const avanzar = () => { if (!caja.isConnected || paso >= J.length) { parar(); return; } paso++; pintarJ(true); if (J[paso - 1].nota || paso >= J.length) parar(); };
+    const ver = boton('▶ Ver jugada', 'Reproducir la jugada', () => {
       if (timer) { parar(); return; }
       if (paso >= J.length) paso = 0;
-      ver.textContent = 'Pausa';
-      timer = setInterval(() => { if (!caja.isConnected || paso >= J.length) { parar(); return; } paso++; pintarJ(true); if (J[paso - 1].nota || paso >= J.length) parar(); }, 1100);
+      ver.textContent = '❚❚ Pausa';
+      timer = setInterval(avanzar, 700);
+      avanzar();
     });
-    ver.classList.remove('sec');
+    ver.className = 'boton jugar';
     ctrl.append(inicioB, atras, adelante, finB, el('span', 'espacio'), ver);
     caja.append(mesaJ, info, ctrl);
     pintarJ(false);
