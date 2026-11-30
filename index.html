@@ -537,7 +537,7 @@
     document.querySelectorAll('[data-cuenta]').forEach((c) => {
       const k = c.dataset.cuenta;
       // en Diego, el número es lo que le toca a quien mira: a Diego, responder; a ustedes, ver lo que respondió
-      const n = k === 'confirmar' ? F.filter((f) => f.propuesta && f.propuesta.por !== yo).length : k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo])).length : F.filter((f) => f.estado === k).length;
+      const n = k === 'confirmar' ? (ROL === 'diego' ? 0 : F.filter((f) => f.propuesta && f.propuesta.por !== yo).length) : k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo])).length : F.filter((f) => f.estado === k).length;
       c.textContent = n || ''; c.hidden = !n;
     });
   }
@@ -674,7 +674,7 @@
           const r = el('button', 'fila' + (f.propuesta ? ' espera' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
           r.append(el('span', `estado e-${f.estado}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || 'Sin notas todavía'));
           const chips = el('span', 'chips');
-          if (f.propuesta) chips.appendChild(f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', `Confirmar: ${f.propuesta.accion === 'ayuda' ? 'mandar a Diego' : 'solucionada'}`));
+          if (f.propuesta) chips.appendChild(ROL === 'diego' ? el('span', 'etq conf', 'Por confirmar') : f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', `Confirmar: ${f.propuesta.accion === 'ayuda' ? 'mandar a Diego' : 'solucionada'}`));
           if (f.estado === 'solucionada' && f.practica.length) chips.appendChild(el('span', 'etq pr', `${f.practica.length} para practicar`));
           if (chips.childElementCount) r.appendChild(chips);
           r.addEventListener('click', () => abrir(f.id)); c.appendChild(r);
@@ -1071,10 +1071,8 @@
     return fm;
   }
   function aplicarRol() {
-    const permitidas = ROL === 'diego' ? ['diego', 'sistema'] : null;
-    document.querySelectorAll('[data-vista]').forEach((b) => { b.hidden = !!permitidas && !permitidas.includes(b.dataset.vista); });
     $('#cargar').hidden = true; // las manos las sube Claude
-    if (permitidas && !permitidas.includes(estado.vista)) ir('diego');
+    if (ROL === 'diego' && !estado.rolAplicado) { estado.rolAplicado = true; ir('diego'); }
   }
 
   // ---------------- práctica: una pregunta a la vez, sin reloj ----------------
