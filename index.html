@@ -177,6 +177,12 @@
   .c-marcas { display: flex; gap: 6px; align-items: center; }
   .carpeta summary::after { content: "›"; color: var(--tenue); font-size: 20px; }
   .carpeta[open] summary::after { transform: rotate(90deg); }
+  .carpeta.amarilla { border-left-color: var(--aviso); } .carpeta.amarilla .c-ico { background: var(--aviso-suave); border-color: var(--aviso); } .carpeta.amarilla .c-ico::before { background: var(--aviso); }
+  .carpeta.amarilla summary { background: var(--aviso-suave); }
+  .fila.espera { background: var(--aviso-suave); box-shadow: inset 4px 0 0 var(--aviso); }
+  .fila.espera:hover, .fila.espera[aria-selected="true"] { background: color-mix(in srgb, var(--aviso) 22%, var(--panel)); }
+  .etq.conf.fuerte { background: var(--aviso); border-color: var(--aviso); color: #1c1503; font-weight: 600; }
+  .pronto { margin-left: auto; font-size: 11px; color: var(--tenue); border: 1px solid var(--linea); border-radius: 999px; padding: 0 7px; }
   .dia { padding: 8px 16px; font-size: 12px; font-weight: 600; color: var(--tenue); background: var(--hundido); border-bottom: 1px solid var(--linea); }
   .fila { display: grid; grid-template-columns: 18px 70px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--linea); cursor: pointer; width: 100%; background: none; text-align: left; }
   .fila:last-child { border-bottom: 0; }
@@ -321,9 +327,9 @@
     <nav class="grupo vistas" aria-label="Carpetas">
       <h4>Carpetas</h4>
       <button class="item" type="button" data-vista="resumen"><span class="ico" aria-hidden="true">◎</span>Resumen</button>
-      <button class="item" type="button" data-vista="pendiente"><span class="ico" aria-hidden="true">▤</span>Torneos jugados<span class="cuenta alerta" data-cuenta="pendiente"></span></button>
+      <button class="item" type="button" data-vista="pendiente"><span class="ico" aria-hidden="true">▤</span>Torneos jugados<span class="cuenta alerta confirmar" data-cuenta="confirmar" title="Falta que confirmes"></span><span class="cuenta alerta" data-cuenta="pendiente"></span></button>
       <button class="item" type="button" data-vista="sistema"><span class="ico" aria-hidden="true">▦</span>Sistema</button>
-      <button class="item" type="button" data-vista="practica"><span class="ico" aria-hidden="true">▷</span>Práctica</button>
+      <button class="item" type="button" data-vista="practica"><span class="ico" aria-hidden="true">▷</span>Práctica<span class="pronto">Pronto</span></button>
       <button class="item" type="button" data-vista="diego"><span class="ico" aria-hidden="true">?</span>Diego<span class="cuenta alerta diego" data-cuenta="diego"></span></button>
     </nav>
     <div class="conexion" id="conexion" data-modo="local"><b id="con-tit">Conectando…</b><span id="con-sub"></span>
@@ -512,7 +518,7 @@
     document.querySelectorAll('[data-cuenta]').forEach((c) => {
       const k = c.dataset.cuenta;
       // en Diego, el número es lo que le toca a quien mira: a Diego, responder; a ustedes, ver lo que respondió
-      const n = k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo])).length : F.filter((f) => f.estado === k).length;
+      const n = k === 'confirmar' ? F.filter((f) => f.propuesta && f.propuesta.por !== yo).length : k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo])).length : F.filter((f) => f.estado === k).length;
       c.textContent = n || ''; c.hidden = !n;
     });
   }
@@ -532,7 +538,7 @@
     cuentas();
     document.querySelectorAll('.item').forEach((b) => b.setAttribute('aria-current', String(b.dataset.vista === estado.vista)));
     const v = $('#vista');
-    if (estado.vista === 'practica') { if (!v.querySelector('.pr') || !P.activa) { v.replaceChildren(); practica(v); } return; }
+    if (estado.vista === 'practica') { v.replaceChildren(); enConstruccion(v); return; }
     const scroll = v.scrollTop; v.replaceChildren();
     if (estado.vista === 'resumen') resumen(v); else if (estado.vista === 'sistema') sistemaVista(v); else if (estado.vista === 'diego') diegoVista(v); else lista(v);
     v.scrollTop = scroll;
@@ -626,7 +632,7 @@
       const delTorneo = fs.filter((f) => claveT(f) === clave);
       const nP = delTorneo.filter((f) => f.estado === 'pendiente').length, nA = delTorneo.filter((f) => f.estado === 'ayuda').length;
       const nC = delTorneo.filter((f) => f.propuesta).length;
-      const color = estado.vista === 'ayuda' ? 'morada' : estado.vista === 'solucionada' ? 'verde' : nP ? 'roja' : nA ? 'morada' : 'verde';
+      const color = estado.vista === 'ayuda' ? 'morada' : estado.vista === 'solucionada' ? 'verde' : nC ? 'amarilla' : nP ? 'roja' : nA ? 'morada' : 'verde';
       const c = el('details', 'carpeta ' + color);
       const k = estado.vista + clave;
       c.open = k in plegado ? plegado[k] : color !== 'verde' || !enErrores || nC > 0;
@@ -646,10 +652,10 @@
         if (!deTipo.length) return;
         c.appendChild(el('div', 'dia', t));
         deTipo.forEach((f) => {
-          const r = el('button', 'fila'); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
+          const r = el('button', 'fila' + (f.propuesta ? ' espera' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
           r.append(el('span', `estado e-${f.estado}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || 'Sin notas todavía'));
           const chips = el('span', 'chips');
-          if (f.propuesta) chips.appendChild(el('span', 'etq conf', 'Por confirmar'));
+          if (f.propuesta) chips.appendChild(f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', `Confirmar: ${f.propuesta.accion === 'ayuda' ? 'mandar a Diego' : 'solucionada'}`));
           if (f.estado === 'solucionada' && f.practica.length) chips.appendChild(el('span', 'etq pr', `${f.practica.length} para practicar`));
           if (chips.childElementCount) r.appendChild(chips);
           r.addEventListener('click', () => abrir(f.id)); c.appendChild(r);
@@ -866,8 +872,8 @@
       s.appendChild(ch); c.appendChild(s);
     }
     const pie2 = $('#det-pie'); pie2.replaceChildren();
-    if (ps.length) { const b = el('button', 'boton', `Practicar este tema (${ps.length})`); b.type = 'button'; b.addEventListener('click', () => { ir('practica'); empezar(id); }); pie2.appendChild(b); }
-    else pie2.appendChild(el('div', 'sub', 'Todavía no hay manos para practicar este tema.'));
+    if (false && ps.length) { const b = el('button', 'boton', `Practicar este tema (${ps.length})`); b.type = 'button'; b.addEventListener('click', () => { ir('practica'); empezar(id); }); pie2.appendChild(b); }
+
     const d = $('#detalle'); d.classList.add('abierto'); d.setAttribute('aria-hidden', 'false');
   }
 
@@ -1073,6 +1079,12 @@
     sig.addEventListener('click', () => { P.i++; P.respuesta = null; if (P.i >= P.cola.length) P.activa = false; $('#vista').replaceChildren(); practica($('#vista')); });
     r.append(t, sig);
     return r;
+  }
+  // la práctica queda en pausa mientras se arma; el código sigue aquí para retomarla
+  function enConstruccion(v) {
+    $('#titulo-vista').textContent = 'Práctica'; $('#sub-vista').textContent = '';
+    const c = el('div', 'pr-inicio'); c.append(el('h2', '', 'En construcción'), el('p', '', 'Esta sección todavía se está armando.'));
+    v.appendChild(c);
   }
   function nombreTema(id) { if (!id || id === '__sin') return 'Sin categoría'; const fi = SISTEMA.find((x) => x.id === id); return fi ? fi.titulo : id; }
   function empezar(tema) {
