@@ -352,7 +352,7 @@
     </nav>
     <div class="conexion" id="conexion" data-modo="local"><b id="con-tit">Conectando…</b><span id="con-sub"></span>
       <span class="usuario"><span id="usuario"></span> · <button class="enlace" id="salir" type="button">Salir</button></span>
-      <label class="enlace" for="archivo" id="cargar">Cargar manos desde archivo</label><input id="archivo" type="file" accept=".json,application/json" hidden></div>
+      <label class="enlace" for="archivo" id="cargar" hidden>Cargar manos desde archivo</label><input id="archivo" type="file" accept=".json,application/json" hidden></div>
   </aside>
   <main class="principal">
     <header class="cabeza">
@@ -740,7 +740,7 @@
       bloque('Subasta correcta', caja);
     }
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
-    bloque('Conclusión', conclusion(f));
+    bloque('Descripción', conclusion(f));
     if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
     if (f.estado === 'solucionada') {
       const ps = el('div', 'preguntas');
@@ -760,21 +760,21 @@
     document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.id === id)));
     if (redibujo) c.scrollTop = scroll;
   }
-  // la conclusión se lee como texto fijo; con "Editar" se abre el cuadro, y se guarda con "Guardar"
+  // la descripción se lee como texto fijo; con "Editar" se abre el cuadro, y se guarda con "Guardar"
   function conclusion(f) {
     const caja = el('div', 'concl'); caja.id = 'concl';
     const ver = () => {
       caja.replaceChildren(); delete caja.dataset.editando;
-      const txt = el('div', 'concl-txt' + (f.nota ? '' : ' vacia')); txt.id = 'nota-txt'; txt.textContent = f.nota || 'Todavía no escriben la conclusión de esta mano.';
+      const txt = el('div', 'concl-txt' + (f.nota ? '' : ' vacia')); txt.id = 'nota-txt'; txt.textContent = f.nota || 'Todavía no describen qué pasó en esta mano.';
       const pie2 = el('div', 'concl-pie'); const info = el('span', 'guardado'); info.id = 'nota-info'; info.textContent = infoNota(f);
       const ed = el('button', 'boton sec', f.nota ? 'Editar' : 'Escribir'); ed.type = 'button'; ed.addEventListener('click', editar); ed.hidden = ROL === 'diego';
       pie2.append(info, el('span', 'espacio'), ed); caja.append(txt, pie2);
     };
     const editar = () => {
       caja.replaceChildren(); caja.dataset.editando = '1';
-      const area = el('textarea', 'nota'); area.id = 'nota-' + f.id; area.value = f.nota || ''; area.placeholder = 'Qué pasó y qué deberíamos haber hecho.';
+      const area = el('textarea', 'nota'); area.id = 'nota-' + f.id; area.value = f.nota || ''; area.placeholder = 'Qué pasó en la mano.';
       const pie2 = el('div', 'concl-pie'); const g = el('button', 'boton', 'Guardar'); g.type = 'button'; const c2 = el('button', 'boton sec', 'Cancelar'); c2.type = 'button';
-      g.addEventListener('click', async () => { g.disabled = true; g.textContent = 'Guardando…'; const ok = await guardar(f, {nota: area.value.trim(), notaPor: yo, notaTs: Date.now()}); if (ok) { avisar('Conclusión guardada.'); ver(); pintar(); } else { g.disabled = false; g.textContent = 'Guardar'; } });
+      g.addEventListener('click', async () => { g.disabled = true; g.textContent = 'Guardando…'; const ok = await guardar(f, {nota: area.value.trim(), notaPor: yo, notaTs: Date.now()}); if (ok) { avisar('Descripción guardada.'); ver(); pintar(); } else { g.disabled = false; g.textContent = 'Guardar'; } });
       c2.addEventListener('click', ver);
       pie2.append(el('span', 'espacio'), c2, g); caja.append(area, pie2); area.focus();
     };
@@ -960,7 +960,7 @@
   function bloqueDiego(f) {
     const caja = el('div', 'dg');
     const resp = DIEGO[f.id];
-    // la duda va en la conclusión de la mano; aquí solo va la respuesta de Diego
+    // la duda va en la descripción de la mano; aquí solo va la respuesta de Diego
     if (ROL === 'diego' && !f.diegoResuelta && (!resp || estado.diegoEditando === f.id)) { caja.appendChild(formDiego(f, resp)); return caja; }
     if (!resp) { caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.')); return caja; }
     const r = el('div', 'dg-resp'); r.appendChild(el('h4', '', 'Subasta ideal según Diego'));
@@ -1073,7 +1073,7 @@
   function aplicarRol() {
     const permitidas = ROL === 'diego' ? ['diego', 'sistema'] : null;
     document.querySelectorAll('[data-vista]').forEach((b) => { b.hidden = !!permitidas && !permitidas.includes(b.dataset.vista); });
-    $('#cargar').hidden = ROL === 'diego';
+    $('#cargar').hidden = true; // las manos las sube Claude
     if (permitidas && !permitidas.includes(estado.vista)) ir('diego');
   }
 
