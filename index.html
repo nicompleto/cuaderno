@@ -188,6 +188,9 @@
   .fila.revisar:hover, .fila.revisar[aria-selected="true"] { background: color-mix(in srgb, var(--mal) 14%, var(--panel)); }
   .fila.con-diego { opacity: .7; }
   .etq.revisar { background: var(--mal); border-color: var(--mal); color: #fff; font-weight: 600; }
+  .etq.espera.corta { color: var(--apagado); }
+  .etq.espera.media { border-color: var(--aviso); color: var(--aviso); }
+  .etq.espera.larga { border-color: var(--mal); color: var(--mal); font-weight: 600; }
   .etq.nueva { background: var(--diego); border-color: var(--diego); color: #fff; font-weight: 600; }
   .etq.diego { border-color: color-mix(in srgb, var(--diego) 50%, transparent); color: var(--diego); }
   .fila.espera { background: var(--aviso-suave); box-shadow: inset 4px 0 0 var(--aviso); }
@@ -838,7 +841,7 @@
     estado.abierta = id; estado.ficha = null;
     $('#det-id').textContent = `${f.torneo}, ${fecha(f.fecha)}`;
     const c = $('#det-cuerpo'); const scroll = c.scrollTop; c.replaceChildren();
-    const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano}, error de ${f.tipo.toLowerCase()}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : f.estado === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
+    const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano} · ${f.tipo}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : f.estado === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
     c.appendChild(tt);
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
     if (f.jugadas && f.jugadas.length) bloque('Las cuatro manos y la jugada', visorJugada(f)); else bloque('Las cuatro manos', mesa(f));
@@ -991,6 +994,7 @@
     if (!ts) return '';
     const s = Math.round((Date.now() - ts) / 1000);
     if (s < 60) return 'recién'; if (s < 3600) return `hace ${Math.round(s / 60)} min`; if (s < 86400) return `hace ${Math.round(s / 3600)} h`;
+    if (s < 30 * 86400) { const dd = Math.round(s / 86400); return dd === 1 ? 'hace 1 día' : `hace ${dd} días`; }
     const d = new Date(ts); return `${d.getDate()} ${MESES[d.getMonth()].slice(0, 3)}`;
   }
   function infoNota(f) { return f.notaPor ? `Editado por ${nombre(f.notaPor) === 'Tú' ? 'ti' : nombre(f.notaPor)}, ${hace(f.notaTs)}` : ''; }
@@ -1145,16 +1149,16 @@
     const ayuda = {pendientes: ROL === 'diego' ? 'Esperan tu respuesta.' : 'Esperan la respuesta de Diego.', respondidas: ROL === 'diego' ? 'Ya respondiste; falta que ellos la vean.' : 'Diego respondió. Cuando los dos la vean, queda resuelta.', resueltas: 'Revisadas por Diego y confirmadas.'};
     v.appendChild(el('p', 'sub tab-ayuda', ayuda[tab]));
     const l = el('div', 'lista');
-    const fs2 = de(tab);
+    const espera = (f) => { const rs = respuestasDe(f); return tab === 'pendientes' ? (rs.length ? ultimaRevision(f) : f.enviadaDiego) || 0 : rs.length ? rs[rs.length - 1].ts || 0 : 0; };
+    const fs2 = de(tab).sort((a, b) => (tab === 'pendientes' ? espera(a) - espera(b) : espera(b) - espera(a)));
     if (!fs2.length) l.appendChild(el('div', 'vacio', 'Nada por aquí.'));
     fs2.forEach((f) => {
       const r = el('button', 'fila'); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
-      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || `Error de ${f.tipo.toLowerCase()}`));
+      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || f.tipo));
       const chips = el('span', 'chips');
-      if (tab === 'pendientes') {
-        const rev = respuestasDe(f).length > 0;
-        const cuando = hace(rev ? ultimaRevision(f) : f.enviadaDiego);
-        chips.appendChild(el('span', 'etq ' + (rev ? 'conf fuerte' : 'nueva'), (rev ? 'Revisar de nuevo' : 'Nueva') + (cuando ? ' · ' + cuando : '')));
+      if (tab === 'pendientes' && espera(f)) {
+        const dias = (Date.now() - espera(f)) / 86400000;
+        chips.appendChild(el('span', 'etq espera ' + (dias >= 7 ? 'larga' : dias >= 3 ? 'media' : 'corta'), hace(espera(f))));
       }
       if (tab === 'respondidas' && ROL !== 'diego' && !(f.vistoDiego || {})[yo]) chips.appendChild(el('span', 'etq conf', 'Falta que la veas'));
       if (tab === 'respondidas' && ROL === 'diego') chips.appendChild(el('span', 'etq', 'Esperando que la vean'));
