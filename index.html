@@ -191,6 +191,8 @@
   .etq.espera.corta { color: var(--apagado); }
   .etq.espera.media { border-color: var(--aviso); color: var(--aviso); }
   .etq.espera.larga { border-color: var(--mal); color: var(--mal); font-weight: 600; }
+  .auxilio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .auxilio .enlace { margin-left: auto; }
   .etq.nueva { background: var(--diego); border-color: var(--diego); color: #fff; font-weight: 600; }
   .etq.diego { border-color: color-mix(in srgb, var(--diego) 50%, transparent); color: var(--diego); }
   .fila.espera { background: var(--aviso-suave); box-shadow: inset 4px 0 0 var(--aviso); }
@@ -537,6 +539,7 @@
   try { const t = localStorage.getItem('cuaderno-tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* nada */ }
 
   let FICHAS = [], TORNEOS = [], F = [];
+  let CORREO_DIEGO = DEMO ? 'diego@ejemplo.com' : '';
   let SISTEMA = [], DIEGO = {}, ROL = DEMO && new URLSearchParams(location.search).has('diego') ? 'diego' : 'pareja';
   let modo = DEMO ? 'demo' : 'firebase', fs = null, auth = null, yo = DEMO ? 'demo' : null;
   let EST = {}, COMS = [];
@@ -641,7 +644,7 @@
     suscripciones.push(fs.collection('comentarios').orderBy('ts').onSnapshot((s) => { COMS = s.docs.map((x) => ({...x.data(), id: x.id})); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('sistema').orderBy('orden').onSnapshot((s) => { SISTEMA = s.docs.map((x) => ({...x.data(), id: x.id})); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('diego').onSnapshot((s) => { const n = {}; s.docs.forEach((x) => { n[x.id] = x.data(); }); DIEGO = n; refrescar(); }, () => {}));
-    fs.collection('roles').doc('diego').get().then((d) => { ROL = d.exists && d.data().email === u.email ? 'diego' : 'pareja'; aplicarRol(); refrescar(); }).catch(() => {});
+    fs.collection('roles').doc('diego').get().then((d) => { CORREO_DIEGO = (d.exists && d.data().email) || ''; ROL = d.exists && d.data().email === u.email ? 'diego' : 'pareja'; aplicarRol(); refrescar(); }).catch(() => {});
     suscripciones.push(fs.collection('personas').onSnapshot((s) => { s.docs.forEach((x) => { const d = x.data(); NOMBRES[x.id] = d.nombre || ''; AVATARES[x.id] = d.foto || ''; }); refrescar(); }, () => {}));
   }
 
@@ -1179,6 +1182,7 @@
     v.appendChild(tabs);
     const ayuda = {pendientes: ROL === 'diego' ? 'Esperan tu respuesta.' : 'Esperan la respuesta de Diego.', respondidas: ROL === 'diego' ? 'Ya respondiste; falta que ellos la vean.' : 'Diego respondió. Cuando los dos la vean, queda resuelta.', resueltas: 'Revisadas por Diego y confirmadas.'};
     v.appendChild(el('p', 'sub tab-ayuda', ayuda[tab]));
+    if (ROL !== 'diego') v.insertBefore(botonAuxilio(), v.firstChild);
     const l = el('div', 'lista');
     const espera = (f) => { const rs = respuestasDe(f); return tab === 'pendientes' ? (rs.length ? ultimaRevision(f) : f.enviadaDiego) || 0 : rs.length ? rs[rs.length - 1].ts || 0 : 0; };
     const fs2 = de(tab).sort((a, b) => (tab === 'pendientes' ? espera(a) - espera(b) : espera(b) - espera(a)));
@@ -1197,6 +1201,33 @@
       r.addEventListener('click', () => abrir(f.id)); l.appendChild(r);
     });
     v.appendChild(l);
+  }
+  // correo de auxilio: abre el correo ya escrito con las manos que esperan a Diego; ustedes solo aprietan Enviar
+  function botonAuxilio() {
+    const caja = el('div', 'auxilio');
+    const pend = F.filter((f) => etapaDiego(f) === 'pendientes');
+    const b = el('button', 'boton diego', '✉ Pedir auxilio a Diego'); b.type = 'button';
+    const otra = el('button', 'enlace borrar-com', 'Usar otra app de correo'); otra.type = 'button';
+    const armar = () => {
+      const n = pend.length;
+      const asunto = n === 1 ? 'Cuaderno de Bridge: 1 mano para revisar' : `Cuaderno de Bridge: ${n} manos para revisar`;
+      const lineas = pend.map((f) => `- Mano ${f.mano}, ${f.torneo} del ${fecha(f.fecha)}: ${f.tipo.toLowerCase()}`);
+      const cuerpo = `Hola Diego:\n\nTe dejamos ${n === 1 ? 'una mano' : n + ' manos'} para revisar en el cuaderno:\n${lineas.join('\n')}\n\nhttps://nicompleto.github.io/cuaderno/\n\nGracias!`;
+      return {asunto, cuerpo};
+    };
+    const abrir2 = (gmail) => {
+      if (!CORREO_DIEGO) { avisar('No se encontró el correo de Diego.'); return; }
+      if (!pend.length) { avisar('No hay manos pendientes para Diego.'); return; }
+      const {asunto, cuerpo} = armar();
+      const url = gmail ? `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(CORREO_DIEGO)}&su=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`
+        : `mailto:${CORREO_DIEGO}?subject=${encodeURIComponent(asunto)}&body=${encodeURIComponent(cuerpo)}`;
+      if (gmail) window.open(url, '_blank', 'noopener'); else location.href = url;
+    };
+    b.disabled = !pend.length;
+    b.addEventListener('click', () => abrir2(true)); otra.addEventListener('click', () => abrir2(false));
+    caja.append(b, el('span', 'sub', pend.length ? `${pend.length} ${pend.length === 1 ? 'mano espera' : 'manos esperan'} su respuesta` : 'No hay manos esperando a Diego'), otra);
+    otra.hidden = !pend.length;
+    return caja;
   }
   function guardarDiego(f, cuerpo) {
     DIEGO[f.id] = cuerpo;
