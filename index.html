@@ -294,6 +294,8 @@
   .av img { width: 100%; height: 100%; object-fit: cover; }
   .msg p { margin: 0; background: var(--hundido); padding: 8px 12px; border-radius: 4px 12px 12px 12px; overflow-wrap: anywhere; }
   .msg small { color: var(--tenue); display: block; margin-bottom: 2px; }
+  .borrar-com { color: var(--tenue); font-size: 12px; }
+  .borrar-com:hover { color: var(--mal); }
   .escribir { display: flex; gap: 8px; }
   .escribir input { flex: 1; min-width: 0; border: 1px solid var(--linea); background: var(--panel); border-radius: 8px; padding: 8px 10px; }
   .preguntas { display: grid; gap: 6px; }
@@ -492,6 +494,11 @@
     colas[f.id] = (colas[f.id] || Promise.resolve()).then(() => fs.collection('manos').doc(f.id).set(cuerpo)).then(() => true, (err) => { avisar(errorFirebase(err)); return false; });
     return colas[f.id];
   }
+  function borrarComentario(c) {
+    if (modo === 'demo') { COMS = COMS.filter((x) => x !== c && !(x.ts === c.ts && x.texto === c.texto)); try { localStorage.setItem('cuaderno-local-com', JSON.stringify(COMS)); } catch (e) { /* nada */ } refrescar(); return; }
+    if (!c.id) return;
+    fs.collection('comentarios').doc(c.id).delete().then(() => avisar('Comentario borrado.'), (err) => avisar(errorFirebase(err)));
+  }
   function comentar(f, texto) {
     const c = {mano: f.id, autor: yo, texto, ts: Date.now()};
     if (modo === 'demo') { COMS.push(c); try { localStorage.setItem('cuaderno-local-com', JSON.stringify(COMS)); } catch (e) { /* nada */ } refrescar(); return; }
@@ -546,7 +553,7 @@
     }, negado));
     suscripciones.push(fs.collection('torneos').onSnapshot((s) => { TORNEOS = s.docs.map((x) => x.data()); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('manos').onSnapshot((s) => { const n = {}; s.docs.forEach((x) => { n[x.id] = x.data(); }); EST = n; aplicar(); refrescar(); }, () => {}));
-    suscripciones.push(fs.collection('comentarios').orderBy('ts').onSnapshot((s) => { COMS = s.docs.map((x) => x.data()); refrescar(); }, () => {}));
+    suscripciones.push(fs.collection('comentarios').orderBy('ts').onSnapshot((s) => { COMS = s.docs.map((x) => ({...x.data(), id: x.id})); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('sistema').orderBy('orden').onSnapshot((s) => { SISTEMA = s.docs.map((x) => ({...x.data(), id: x.id})); refrescar(); }, () => {}));
     suscripciones.push(fs.collection('diego').onSnapshot((s) => { const n = {}; s.docs.forEach((x) => { n[x.id] = x.data(); }); DIEGO = n; refrescar(); }, () => {}));
     fs.collection('roles').doc('diego').get().then((d) => { ROL = d.exists && d.data().email === u.email ? 'diego' : 'pareja'; aplicarRol(); refrescar(); }).catch(() => {});
@@ -898,7 +905,17 @@
     resolverNombres(propios.map((x) => x.autor).concat(f.propuesta ? [f.propuesta.por] : [], f.notaPor ? [f.notaPor] : []));
     cont.replaceChildren();
     (f.comentarios || []).map((x) => (Array.isArray(x) ? x : [x.quien, x.texto])).forEach(([q, t]) => { const m = el('div', 'msg'); const d = el('div'); d.append(el('small', '', q)); const p = el('p'); p.appendChild(palos(t)); d.appendChild(p); m.append(avatar(null, q), d); cont.appendChild(m); });
-    propios.forEach((x) => { const m = el('div', 'msg'); const d = el('div'); const quien = nombre(x.autor); d.append(el('small', '', `${quien} · ${hace(x.ts)}`)); const p = el('p'); p.appendChild(palos(x.texto)); d.appendChild(p); m.append(avatar(x.autor, quien), d); cont.appendChild(m); });
+    propios.forEach((x) => {
+      const m = el('div', 'msg'); const d = el('div'); const quien = nombre(x.autor);
+      const cab = el('small', '', `${quien} · ${hace(x.ts)}`);
+      // cada uno puede borrar sus propios comentarios
+      if (x.autor === yo && ROL !== 'diego') {
+        const b = el('button', 'enlace borrar-com', 'Borrar'); b.type = 'button';
+        b.addEventListener('click', () => borrarComentario(x));
+        cab.append(' · ', b);
+      }
+      d.append(cab); const p = el('p'); p.appendChild(palos(x.texto)); d.appendChild(p); m.append(avatar(x.autor, quien), d); cont.appendChild(m);
+    });
     if (!cont.childElementCount) cont.appendChild(el('div', 'sub', 'Todavía no hay comentarios en esta mano.'));
   }
   function hace(ts) {
