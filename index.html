@@ -1322,6 +1322,7 @@
     const txt = el('textarea', 'nota'); txt.id = 'dg-texto-' + f.id; txt.value = (resp && resp.texto) || ''; txt.placeholder = 'Qué pasó en la mano y por qué esta subasta.';
     const enviar = el('button', 'boton', resp && !nueva ? 'Guardar cambios' : 'Enviar respuesta'); enviar.type = 'button';
     enviar.addEventListener('click', async () => {
+      if (malasDe(voces).size) { avisar('Hay voces en rojo que no son válidas.'); return; }
       enviar.disabled = true;
       const nuevaR = {subasta: voces.slice(), texto: txt.value.trim(), ts: Date.now()};
       const previas = respuestasDe(f);
