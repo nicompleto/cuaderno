@@ -700,7 +700,7 @@
   function resumen(v) {
     $('#titulo-vista').textContent = 'Resumen';
     if (!F.length && !TORNEOS.length) { $('#sub-vista').textContent = ''; const l = el('div', 'lista'); l.appendChild(el('div', 'vacio', 'Todavía no hay torneos.')); v.appendChild(l); return; }
-    $('#sub-vista').textContent = `${F.length} errores anotados en ${TORNEOS.length} torneos`;
+    $('#sub-vista').textContent = `${F.length} errores anotados en ${TORNEOS.length} ${TORNEOS.length === 1 ? 'sesión' : 'sesiones'}`;
     const t = el('div', 'tarjetas');
     [['pendiente', 'Errores por revisar', 'pendiente'], ['solucionada', 'Errores solucionados', 'pendiente'], ['ayuda', 'Esperando a Diego', 'diego']].forEach(([k, lbl, destino]) => {
       const c = el('button', 'tarjeta'); c.type = 'button'; c.append(el('span', 'lbl', lbl), el('span', 'grande', String(F.filter((f) => f.estado === k).length)));
@@ -710,7 +710,7 @@
 
     // tendencia: errores anotados por torneo (barras) y el promedio de los últimos 3 torneos (línea)
     const serie = TORNEOS.slice().sort((a, b) => a.fecha.localeCompare(b.fecha)).map((x) => ({...x, n: F.filter((f) => claveT(f) === claveT(x)).length}));
-    const s1 = el('div', 'seccion'); s1.appendChild(el('h2', '', 'Errores por torneo'));
+    const s1 = el('div', 'seccion'); s1.appendChild(el('h2', '', 'Errores por sesión'));
     const tg = el('div', 'tendencia');
     const dec = (x) => x.toLocaleString('es-CL', {maximumFractionDigits: 1});
     const prom = (xs) => xs.reduce((a, x) => a + x.n, 0) / xs.length;
@@ -718,10 +718,10 @@
       const mitad = Math.min(5, Math.floor(serie.length / 2));
       const antes = prom(serie.slice(0, mitad)), ahora = prom(serie.slice(-mitad));
       const hero = el('div', 'tg-hero');
-      const num = el('div', 'tg-num'); num.append(el('b', '', dec(ahora)), el('span', '', `errores por torneo, últimos ${mitad}`));
+      const num = el('div', 'tg-num'); num.append(el('b', '', dec(ahora)), el('span', '', `errores por sesión, últimas ${mitad}`));
       const cambio = ahora - antes;
       const comp = el('div', 'tg-comp');
-      comp.append(el('span', 'tg-chip ' + (cambio <= 0 ? 'baja' : 'sube'), `${cambio <= 0 ? '↓' : '↑'} ${dec(Math.abs(cambio))} ${Math.abs(cambio) === 1 ? 'error' : 'errores'}`), el('span', '', `contra ${dec(antes)} en los primeros ${mitad} torneos`));
+      comp.append(el('span', 'tg-chip ' + (cambio <= 0 ? 'baja' : 'sube'), `${cambio <= 0 ? '↓' : '↑'} ${dec(Math.abs(cambio))} ${Math.abs(cambio) === 1 ? 'error' : 'errores'}`), el('span', '', `contra ${dec(antes)} en las primeras ${mitad} sesiones`));
       hero.append(num, comp); tg.appendChild(hero);
     }
     const max = Math.max(1, ...serie.map((x) => x.n));
@@ -729,8 +729,8 @@
     const barras = el('div', 'tg-barras');
     serie.forEach((x, i) => {
       const col = el('div', 'tg-col'); col.tabIndex = 0;
-      const res = x.lugar ? `\n${x.lugar}.º de ${x.parejas} parejas, ${x.pct.toLocaleString('es-CL', {minimumFractionDigits: 1})} %` : '';
-      col.dataset.tip = `${x.torneo.replace(/^Vitacura,\s*/, '').replace(/^./, (y) => y.toUpperCase())}, ${corta(x.fecha)}\n${x.n} ${x.n === 1 ? 'error' : 'errores'}${res}`;
+      // solo el número de errores: las sesiones pueden ser torneos, BBO o cualquier práctica
+      col.dataset.tip = `${x.torneo.replace(/^Vitacura,\s*/, '').replace(/^./, (y) => y.toUpperCase())}, ${corta(x.fecha)}\n${x.n} ${x.n === 1 ? 'error' : 'errores'}`;
       const b = el('i', 'tg-barra'); b.style.height = `${Math.max(2, x.n / max * 100)}%`; col.appendChild(b);
       if (i === 0 || i === serie.length - 1) col.appendChild(el('span', 'tg-val', String(x.n)));
       barras.appendChild(col);
@@ -741,8 +741,8 @@
     svg.appendChild(path); graf.append(barras, svg);
     const ejeX = el('div', 'tg-x'); serie.forEach((x) => ejeX.appendChild(el('span', '', corta(x.fecha))));
     const ley = el('div', 'leyenda');
-    const l1 = el('span'); l1.append(el('i', 'ley-barra'), 'Errores anotados en el torneo');
-    const l2 = el('span'); l2.append(el('i', 'ley-linea'), 'Promedio de los últimos 3 torneos');
+    const l1 = el('span'); l1.append(el('i', 'ley-barra'), 'Errores anotados en la sesión');
+    const l2 = el('span'); l2.append(el('i', 'ley-linea'), 'Promedio de las últimas 3 sesiones');
     ley.append(l1, l2);
     tg.append(graf, ejeX, ley); s1.appendChild(tg); v.appendChild(s1);
 
