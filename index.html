@@ -790,9 +790,8 @@
       f.practica.forEach((p) => { const r = el('div', 'preg'); const fi = SISTEMA.find((x) => x.id === p.tema); r.append(el('span', '', `${p.tipo === 'salida' ? 'Salida' : 'Subasta'} desde ${NOM[p.asiento]}${fi ? ' · ' + fi.titulo : ''}`)); const a = el('span'); a.append('Respuesta: '); a.appendChild(palos(p.respuesta)); r.appendChild(a); ps.appendChild(r); });
       bloque('Para practicar', ps);
     }
-    // conversación entre ustedes; en las manos que están con Diego no va, ahí manda el hilo con él
-    const conDiego = f.estado === 'ayuda' || f.diegoResuelta;
-    if (!conDiego) {
+    // conversación entre ustedes dos, en todas las manos; lo de Diego va en su propio bloque
+    {
       const hilo = el('div', 'hilo');
       const msgs = el('div', 'hilo'); msgs.id = 'hilo-msgs'; pintarHilo(f, msgs); hilo.appendChild(msgs);
       if (ROL !== 'diego') {
@@ -801,7 +800,7 @@
         esc.addEventListener('submit', (e) => { e.preventDefault(); const tx = inp.value.trim(); if (!tx) return; inp.value = ''; comentar(f, tx); });
         hilo.appendChild(esc);
       }
-      bloque('Conversación', hilo);
+      bloque('Entre nosotros', hilo);
     }
     pie(f);
     const d = $('#detalle'); d.classList.add('abierto'); d.setAttribute('aria-hidden', 'false');
