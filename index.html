@@ -188,6 +188,7 @@
   .fila.revisar:hover, .fila.revisar[aria-selected="true"] { background: color-mix(in srgb, var(--mal) 14%, var(--panel)); }
   .fila.con-diego { opacity: .7; }
   .etq.revisar { background: var(--mal); border-color: var(--mal); color: #fff; font-weight: 600; }
+  .etq.nueva { background: var(--diego); border-color: var(--diego); color: #fff; font-weight: 600; }
   .etq.diego { border-color: color-mix(in srgb, var(--diego) 50%, transparent); color: var(--diego); }
   .fila.espera { background: var(--aviso-suave); box-shadow: inset 4px 0 0 var(--aviso); }
   .fila.espera:hover, .fila.espera[aria-selected="true"] { background: color-mix(in srgb, var(--aviso) 22%, var(--panel)); }
@@ -549,13 +550,13 @@
       f.notaPor = e.notaPor || null; f.notaTs = e.notaTs || null;
       f.vistoDiego = e.vistoDiego || {}; f.diegoResuelta = !!e.diegoResuelta;
       f.subastaCorrecta = e.subastaCorrecta || null; f.subastaPor = e.subastaPor || null;
-      f.revisiones = e.revisiones || [];
+      f.revisiones = e.revisiones || []; f.enviadaDiego = e.enviadaDiego || (e.estado === 'ayuda' ? e.ts : null) || null;
     });
   }
   const errorFirebase = (err) => (err && err.code === 'permission-denied' ? 'Esta cuenta no tiene permiso para guardar en el cuaderno.' : 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.');
   const colas = {};
   function guardar(f, cambios) {
-    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, revisiones: f.revisiones || [], ...cambios, ts: Date.now()};
+    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
     EST[f.id] = cuerpo; aplicar();
     if (modo === 'demo') { try { localStorage.setItem('cuaderno-local', JSON.stringify(EST)); } catch (e) { /* sin almacenamiento */ } return Promise.resolve(true); }
     // una escritura a la vez por mano
@@ -1041,7 +1042,7 @@
       return;
     }
     if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
-    if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => guardar(f, {estado: 'ayuda', propuesta: null}).then((ok) => ok && avisar('Pasó a Diego.'))));
+    if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => guardar(f, {estado: 'ayuda', propuesta: null, enviadaDiego: Date.now()}).then((ok) => ok && avisar('Pasó a Diego.'))));
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Para marcarla como solucionada, confirman los dos.'));
   }
@@ -1149,9 +1150,14 @@
     fs2.forEach((f) => {
       const r = el('button', 'fila'); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
       r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || `Error de ${f.tipo.toLowerCase()}`));
-      const chips = el('span', 'chips'); chips.appendChild(el('span', 'etq', f.torneo));
+      const chips = el('span', 'chips');
+      if (tab === 'pendientes') {
+        const rev = respuestasDe(f).length > 0;
+        const cuando = hace(rev ? ultimaRevision(f) : f.enviadaDiego);
+        chips.appendChild(el('span', 'etq ' + (rev ? 'conf fuerte' : 'nueva'), (rev ? 'Revisar de nuevo' : 'Nueva') + (cuando ? ' · ' + cuando : '')));
+      }
       if (tab === 'respondidas' && ROL !== 'diego' && !(f.vistoDiego || {})[yo]) chips.appendChild(el('span', 'etq conf', 'Falta que la veas'));
-      if (tab === 'pendientes' && respuestasDe(f).length) chips.appendChild(el('span', 'etq conf', 'Pidieron revisar'));
+      if (tab === 'respondidas' && ROL === 'diego') chips.appendChild(el('span', 'etq', 'Esperando que la vean'));
       r.appendChild(chips);
       r.addEventListener('click', () => abrir(f.id)); l.appendChild(r);
     });
