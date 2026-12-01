@@ -729,8 +729,9 @@
     const barras = el('div', 'tg-barras');
     serie.forEach((x, i) => {
       const col = el('div', 'tg-col'); col.tabIndex = 0;
-      // solo el número de errores: las sesiones pueden ser torneos, BBO o cualquier práctica
-      col.dataset.tip = `${x.torneo.replace(/^Vitacura,\s*/, '').replace(/^./, (y) => y.toUpperCase())}, ${corta(x.fecha)}\n${x.n} ${x.n === 1 ? 'error' : 'errores'}`;
+      // el gráfico muestra errores; el lugar y el porcentaje, si la sesión los tiene, solo aparecen al pasar el mouse
+      const res = x.lugar ? `\n${x.lugar}.º de ${x.parejas} parejas, ${x.pct.toLocaleString('es-CL', {minimumFractionDigits: 1})} %` : '';
+      col.dataset.tip = `${x.torneo.replace(/^Vitacura,\s*/, '').replace(/^./, (y) => y.toUpperCase())}, ${corta(x.fecha)}\n${x.n} ${x.n === 1 ? 'error' : 'errores'}${res}`;
       const b = el('i', 'tg-barra'); b.style.height = `${Math.max(2, x.n / max * 100)}%`; col.appendChild(b);
       if (i === 0 || i === serie.length - 1) col.appendChild(el('span', 'tg-val', String(x.n)));
       barras.appendChild(col);
