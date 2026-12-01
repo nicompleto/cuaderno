@@ -272,6 +272,11 @@
   .jg-play { position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; display: grid; justify-items: center; gap: 4px; border: 0; background: none; cursor: pointer; color: var(--tinta); font-weight: 600; font-size: 14px; }
   .jg-play-ico { width: 54px; height: 54px; border-radius: 50%; background: var(--acento); color: #fff; display: grid; place-items: center; font-size: 22px; padding-left: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
   .jg-play:hover .jg-play-ico { transform: scale(1.06); }
+  .jug-b { --jug: #b05cc8; } .jug-n { --jug: #3b82c4; }
+  .lado-m.nosotros, .jg-mano.nosotros { border: 2px solid var(--jug, var(--acento)); background: color-mix(in srgb, var(--jug, var(--acento)) 10%, var(--panel)); }
+  .nom-jug { display: flex; align-items: center; gap: 6px; margin-bottom: 3px; flex-wrap: wrap; }
+  .nom-jug .quien { background: var(--jug, var(--acento)); color: #fff; font-weight: 700; font-size: 13px; padding: 1px 8px; border-radius: 999px; }
+  .nom-jug .asiento { font-size: 10.5px; color: var(--tenue); }
   .mesa { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-areas: ". n ." "o c e" ". s ."; gap: 8px; background: var(--hundido); border-radius: 12px; padding: 12px; }
   .lado-m { background: var(--panel); border: 1px solid var(--linea); border-radius: 8px; padding: 8px 10px; font-size: 14px; line-height: 1.45; min-width: 0; }
   .lado-m .nom { font-size: 11px; color: var(--tenue); font-weight: 600; }
@@ -415,6 +420,9 @@
     .centro { display: grid; font-size: 10px; }
     .centro b { font-size: 13px; }
     .lado-m, .jg-mano { padding: 5px 6px; font-size: 12px; line-height: 1.35; border-radius: 6px; }
+    .nom-jug { gap: 4px; margin-bottom: 2px; }
+    .nom-jug .quien { font-size: 11.5px; padding: 0 6px; }
+    .nom-jug .asiento { font-size: 9px; }
     .lado-m .nom, .jg-mano .nom { font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .lado-m .p i, .jg-mano .p i { width: 12px; }
     .jg-centro { min-height: 112px; }
@@ -812,12 +820,18 @@
   // puestos de la pareja: Norte-Sur salvo que la mano diga que jugaron en Este-Oeste
   // por lo general Nico va en Este (o Sur) y Belén en Oeste (o Norte)
   const nosDe = (f) => (f.linea === 'EO' ? {E: 'Nico', O: 'Belén'} : ASIENTO);
+  const claseJug = (n) => (n === 'Belén' ? 'jug-b' : n === 'Nico' ? 'jug-n' : '');
+  function nombreLado(lado, nos) {
+    if (!nos[lado]) return el('div', 'nom', NOM[lado]);
+    const d = el('div', 'nom-jug'); d.append(el('span', 'quien', nos[lado]), el('span', 'asiento', NOM[lado]));
+    return d;
+  }
   function mesa(f) {
     const m = el('div', 'mesa');
     const nos = nosDe(f);
     [['N', 'ln'], ['O', 'lo'], ['E', 'le'], ['S', 'ls']].forEach(([lado, cls]) => {
-      const d = el('div', `lado-m ${cls}` + (nos[lado] ? ' nosotros' : ''));
-      d.appendChild(el('div', 'nom', nos[lado] ? `${NOM[lado]}, ${nos[lado]}` : NOM[lado]));
+      const d = el('div', `lado-m ${cls}` + (nos[lado] ? ' nosotros ' + claseJug(nos[lado]) : ''));
+      d.appendChild(nombreLado(lado, nos));
       f.manos[lado].forEach((c, i) => { const p = el('div', 'p'); p.append(el('i', i === 1 || i === 2 ? 'rojo' : '', SIM[i]), c || '—'); d.appendChild(p); });
       m.appendChild(d);
     });
@@ -904,8 +918,8 @@
       const inicio = paso ? Math.floor((paso - 1) / 4) * 4 : 0; const baza = J.slice(inicio, paso);
       mesaJ.replaceChildren();
       ['N', 'O', 'E', 'S'].forEach((l) => {
-        const d = el('div', 'jg-mano jg-' + l + (nuestra(l) ? ' nosotros' : ''));
-        d.appendChild(el('div', 'nom', nos[l] ? `${NOM[l]}, ${nos[l]}` : NOM[l]));
+        const d = el('div', 'jg-mano jg-' + l + (nuestra(l) ? ' nosotros ' + claseJug(nos[l]) : ''));
+        d.appendChild(nombreLado(l, nos));
         SIM.forEach((sim, i) => {
           const quedan = (f.manos[l][i].match(/10|[AKQJ2-9]/g) || []).filter((r) => !jugadas.some((x) => x.lado === l && x.carta === r + sim));
           const fila = el('div', 'p'); fila.append(el('i', i === 1 || i === 2 ? 'rojo' : '', sim), quedan.join(' ') || '—'); d.appendChild(fila);
