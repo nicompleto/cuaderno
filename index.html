@@ -800,7 +800,7 @@
         esc.addEventListener('submit', (e) => { e.preventDefault(); const tx = inp.value.trim(); if (!tx) return; inp.value = ''; comentar(f, tx); });
         hilo.appendChild(esc);
       }
-      bloque('Entre nosotros', hilo);
+      bloque('Comentarios', hilo);
     }
     pie(f);
     const d = $('#detalle'); d.classList.add('abierto'); d.setAttribute('aria-hidden', 'false');
