@@ -742,8 +742,8 @@
     svg.appendChild(path); graf.append(barras, svg);
     const ejeX = el('div', 'tg-x'); serie.forEach((x) => ejeX.appendChild(el('span', '', corta(x.fecha))));
     const ley = el('div', 'leyenda');
-    const l1 = el('span'); l1.append(el('i', 'ley-barra'), 'Errores de cada sesión');
-    const l2 = el('span'); l2.append(el('i', 'ley-linea'), 'Promedio de errores (últimas 3 sesiones)');
+    const l1 = el('span'); l1.append(el('i', 'ley-barra'), 'Errores');
+    const l2 = el('span'); l2.append(el('i', 'ley-linea'), 'Promedio');
     ley.append(l1, l2);
     tg.append(graf, ejeX, ley); s1.appendChild(tg); v.appendChild(s1);
 
