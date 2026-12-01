@@ -574,6 +574,11 @@
     colas[f.id] = (colas[f.id] || Promise.resolve()).then(() => fs.collection('manos').doc(f.id).set(cuerpo)).then(() => true, (err) => { avisar(errorFirebase(err)); return false; });
     return colas[f.id];
   }
+  function editarComentario(c, texto) {
+    if (modo === 'demo') { c.texto = texto; c.editado = Date.now(); try { localStorage.setItem('cuaderno-local-com', JSON.stringify(COMS)); } catch (e) { /* nada */ } return; }
+    if (!c.id) return;
+    fs.collection('comentarios').doc(c.id).update({texto, editado: Date.now()}).catch((err) => avisar(errorFirebase(err)));
+  }
   function borrarComentario(c) {
     if (modo === 'demo') { COMS = COMS.filter((x) => x !== c && !(x.ts === c.ts && x.texto === c.texto)); try { localStorage.setItem('cuaderno-local-com', JSON.stringify(COMS)); } catch (e) { /* nada */ } refrescar(); return; }
     if (!c.id) return;
@@ -671,10 +676,10 @@
     pintar();
     // el detalle se actualiza al momento; si alguien está escribiendo en él, se respeta lo que está escribiendo
     if (!estado.abierta) return;
-    const editando = ($('#concl') && $('#concl').dataset.editando) || estado.pidiendoRevision || estado.diegoEditando || estado.proponiendo;
+    const editando = ($('#concl') && $('#concl').dataset.editando) || estado.pidiendoRevision || estado.diegoEditando || estado.proponiendo || estado.editandoCom;
     if (!editando && !$('#detalle').contains(document.activeElement)) { abrir(estado.abierta, true); return; }
     const f = F.find((x) => x.id === estado.abierta); if (!f) return;
-    const hilo = $('#hilo-msgs'); if (hilo) pintarHilo(f, hilo);
+    const hilo = $('#hilo-msgs'); if (hilo && !estado.editandoCom) pintarHilo(f, hilo);
     const caja = $('#concl'); if (caja && !caja.dataset.editando) caja.replaceWith(conclusion(f));
     const q = $('#ayuda-' + f.id); if (q && q !== document.activeElement && q.value !== f.ayuda) q.value = f.ayuda;
     pie(f);
@@ -993,14 +998,26 @@
     (f.comentarios || []).map((x) => (Array.isArray(x) ? x : [x.quien, x.texto])).forEach(([q, t]) => { const m = el('div', 'msg'); const d = el('div'); d.append(el('small', '', q)); const p = el('p'); p.appendChild(palos(t)); d.appendChild(p); m.append(avatar(null, q), d); cont.appendChild(m); });
     propios.forEach((x) => {
       const m = el('div', 'msg'); const d = el('div'); const quien = nombre(x.autor);
-      const cab = el('small', '', `${quien} · ${hace(x.ts)}`);
-      // cada uno puede borrar sus propios comentarios
+      const cab = el('small', '', `${quien} · ${hace(x.ts)}${x.editado ? ' · editado' : ''}`);
+      const p = el('p'); p.appendChild(palos(x.texto));
+      // cada uno puede editar o borrar sus propios comentarios
       if (x.autor === yo && ROL !== 'diego') {
+        const ed = el('button', 'enlace borrar-com', 'Editar'); ed.type = 'button';
+        ed.addEventListener('click', () => {
+          estado.editandoCom = x.id || x.ts;
+          const fm = el('form', 'escribir'); const inp = el('input'); inp.id = 'editar-com'; inp.value = x.texto; inp.setAttribute('aria-label', 'Editar comentario');
+          const g = el('button', 'boton sec', 'Guardar'); g.type = 'submit';
+          const c = el('button', 'enlace borrar-com', 'Cancelar'); c.type = 'button';
+          const salir = () => { estado.editandoCom = null; pintarHilo(f, cont); };
+          c.addEventListener('click', salir);
+          fm.addEventListener('submit', (e) => { e.preventDefault(); const tx = inp.value.trim(); if (!tx) return; editarComentario(x, tx); salir(); });
+          fm.append(inp, g, c); p.replaceWith(fm); inp.focus();
+        });
         const b = el('button', 'enlace borrar-com', 'Borrar'); b.type = 'button';
         b.addEventListener('click', () => borrarComentario(x));
-        cab.append(' · ', b);
+        cab.append(' · ', ed, ' · ', b);
       }
-      d.append(cab); const p = el('p'); p.appendChild(palos(x.texto)); d.appendChild(p); m.append(avatar(x.autor, quien), d); cont.appendChild(m);
+      d.append(cab, p); m.append(avatar(x.autor, quien), d); cont.appendChild(m);
     });
     if (!cont.childElementCount) cont.appendChild(el('div', 'sub', 'Todavía no hay comentarios en esta mano.'));
   }
@@ -1064,7 +1081,7 @@
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Para marcarla como solucionada, confirman los dos.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
