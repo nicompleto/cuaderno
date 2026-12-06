@@ -197,6 +197,7 @@
   .acu-comp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .acu-tarjeta { border: 1px solid var(--linea); border-radius: 10px; padding: 10px; display: grid; gap: 6px; align-content: start; min-width: 0; }
   .acu-decide { display: grid; gap: 6px; margin-top: 4px; }
+  .dg-nuestras { display: grid; gap: 6px; margin: 6px 0 10px; }
   .sub-opc { display: grid; gap: 8px; justify-items: start; margin-top: 6px; } .sub-opc .armador { justify-self: stretch; }
   .acu-decide .boton { width: 100%; white-space: normal; }
   .acu-tarjeta h4 { margin: 0; font-size: 12px; color: var(--tenue); font-weight: 600; }
@@ -581,6 +582,7 @@
       f.nota = typeof e.nota === 'string' ? e.nota : f.base.nota;
       f.ayuda = typeof e.ayuda === 'string' ? e.ayuda : f.base.ayuda;
       f.ayudaSubasta = e.ayudaSubasta || null;
+      f.ciegasDiego = e.ciegasDiego || {}; f.enviadaPor = e.enviadaPor || null;
       f.propuesta = e.propuesta || null;
       f.notaPor = e.notaPor || null; f.notaTs = e.notaTs || null;
       f.vistoDiego = e.vistoDiego || {}; f.diegoResuelta = !!e.diegoResuelta;
@@ -592,7 +594,7 @@
   const errorFirebase = (err) => (err && err.code === 'permission-denied' ? 'Esta cuenta no tiene permiso para guardar en el cuaderno.' : 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.');
   const colas = {};
   function guardar(f, cambios) {
-    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, ayudaSubasta: f.ayudaSubasta || null, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, solucion: f.solucion || null, solucionPor: f.solucionPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
+    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, ayudaSubasta: f.ayudaSubasta || null, ciegasDiego: f.ciegasDiego || {}, enviadaPor: f.enviadaPor || null, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, solucion: f.solucion || null, solucionPor: f.solucionPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
     EST[f.id] = cuerpo; aplicar();
     if (modo === 'demo') { try { localStorage.setItem('cuaderno-local', JSON.stringify(EST)); } catch (e) { /* sin almacenamiento */ } return Promise.resolve(true); }
     // una escritura a la vez por mano
@@ -701,7 +703,7 @@
     pintar();
     // el detalle se actualiza al momento; si alguien está escribiendo en él, se respeta lo que está escribiendo
     if (!estado.abierta) return;
-    const editando = ($('#concl') && $('#concl').dataset.editando) || estado.pidiendoRevision || estado.diegoEditando || estado.proponiendo || estado.editandoCom || estado.preguntando || estado.contra;
+    const editando = ($('#concl') && $('#concl').dataset.editando) || estado.pidiendoRevision || estado.diegoEditando || estado.proponiendo || estado.editandoCom || estado.preguntando || estado.contra || estado.dgcDe;
     if (!editando && !$('#detalle').contains(document.activeElement)) { abrir(estado.abierta, true); return; }
     const f = F.find((x) => x.id === estado.abierta); if (!f) return;
     const hilo = $('#hilo-msgs'); if (hilo && !estado.editandoCom) pintarHilo(f, hilo);
@@ -833,7 +835,7 @@
           const chips = el('span', 'chips');
           if (f.propuesta) chips.appendChild(ROL === 'diego' ? el('span', 'etq conf', 'Por confirmar') : f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', f.propuesta.accion === 'ayuda' ? 'Confirmar: mandar a Diego' : 'Te toca responder'));
           if (!f.propuesta && f.estado === 'pendiente') chips.appendChild(el('span', 'etq revisar', 'Por revisar'));
-          if (f.estado === 'ayuda') chips.appendChild(el('span', 'etq diego', 'Con Diego'));
+          if (f.estado === 'ayuda') chips.appendChild(debeCiegaDiego(f) ? el('span', 'etq conf fuerte', 'Te toca responder') : el('span', 'etq diego', 'Con Diego'));
           if (f.estado === 'solucionada' && f.practica.length) chips.appendChild(el('span', 'etq pr', `${f.practica.length} para practicar`));
           if (chips.childElementCount) r.appendChild(chips);
           r.addEventListener('click', () => abrir(f.id)); c.appendChild(r);
@@ -869,8 +871,12 @@
   }
   // los errores de subasta (y los malentendidos) se resuelven con una subasta; el resto, con una solución escrita
   const esDeSubasta = (f) => f.tipo === 'Subasta' || f.tipo === 'Malentendido';
+  // manos en Diego: el que no la mandó pone su respuesta a ciegas antes de ver la propuesta y lo que diga Diego
+  const enviadorDe = (f) => f.enviadaPor || f.notaPor || null;
+  const debeCiegaDiego = (f) => ROL !== 'diego' && f.estado === 'ayuda' && !f.diegoResuelta && !!enviadorDe(f) && enviadorDe(f) !== yo && !(f.ciegasDiego || {})[yo];
+  const soloRespuesta = (v) => (v.subasta ? {subasta: v.subasta, ts: v.ts || Date.now()} : {solucion: v.solucion || '', ts: v.ts || Date.now()});
   // en la lista no se muestra la solución propuesta: el otro tiene que responder sin verla
-  const resumenMano = (f) => (f.estado === 'ayuda' || f.diegoResuelta ? f.ayuda : f.propuesta ? '' : f.solucion) || (f.propuesta ? '' : f.nota) || '';
+  const resumenMano = (f) => debeCiegaDiego(f) ? '' : (f.estado === 'ayuda' || f.diegoResuelta ? f.ayuda : f.propuesta ? '' : f.solucion) || (f.propuesta ? '' : f.nota) || '';
   function mesa(f) {
     const m = el('div', 'mesa');
     const nos = nosDe(f);
@@ -1220,7 +1226,7 @@
           avisar('Se la mandaste para que la revise.');
         }),
         boton('Proponer una nueva', 'sec', () => { estado.proponiendo = f.id; estado.armado = (mia.subasta || actual.subasta || f.subasta || []).slice(); estado.solTexto = mia.solucion || ''; }),
-        boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = (estado.contraTexto || '').trim() || f.ayuda || f.nota || ''; estado.pregVoces = null; estado.contra = null; estado.contraTexto = ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); }),
+        boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = (estado.contraTexto || '').trim() || f.ayuda || f.nota || ''; estado.pregVoces = null; estado.pregCiegas = {[yo]: soloRespuesta(mia), [actual.por]: soloRespuesta(actual)}; estado.contra = null; estado.contraTexto = ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); }),
         boton('Cancelar', 'sec', () => { estado.contra = null; estado.contraTexto = ''; }));
         p.appendChild(acc); return;
       }
@@ -1249,11 +1255,12 @@
         if (!txt) { avisar('Escribe primero qué le quieren preguntar.'); return; }
         if (!subastaValida(estado.pregVoces)) { avisar('La subasta tiene voces en rojo: arréglala o quítala.'); return; }
         const sub = estado.pregVoces ? estado.pregVoces.slice() : null;
-        estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null;
-        const ok = await guardar(f, {estado: 'ayuda', propuesta: null, ayuda: txt, ayudaSubasta: sub, enviadaDiego: yaEnDiego && f.enviadaDiego ? f.enviadaDiego : Date.now()});
+        const ciegas = estado.pregCiegas || {};
+        estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null; estado.pregCiegas = null;
+        const ok = await guardar(f, yaEnDiego ? {ayuda: txt, ayudaSubasta: sub} : {estado: 'ayuda', propuesta: null, ayuda: txt, ayudaSubasta: sub, enviadaDiego: Date.now(), enviadaPor: yo, ciegasDiego: ciegas, vistoDiego: {}});
         if (ok) avisar(yaEnDiego ? 'Pregunta guardada.' : 'Pasó a Diego. Ya no vuelve atrás: se resuelve con su respuesta.');
       });
-      const cancelar = boton('Cancelar', 'sec', () => { estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null; });
+      const cancelar = boton('Cancelar', 'sec', () => { estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null; estado.pregCiegas = null; });
       acc.append(enviar, cancelar); p.append(acc);
       return;
     }
@@ -1265,6 +1272,26 @@
       return guardar(f, {propuesta: {accion, por: yo, ts: v.ts, ...(extra || {}), versiones: [...antes, v], ciega: null}}).then((ok) => ok && avisar('Listo. Tu pareja va a responder sin ver la tuya.'));
     };
     if (estado.proponiendo === f.id) {
+      const aDiego = boton('Enviar a Diego', 'diego', async () => {
+        let mio;
+        if (esDeSubasta(f)) {
+          if (!estado.armado.length) { avisar('Arma primero la subasta correcta.'); return; }
+          if (malasDe(estado.armado).size) { avisar('Hay voces en rojo que no son válidas.'); return; }
+          mio = {subasta: estado.armado.slice(), ts: Date.now()};
+        } else {
+          const txt = (estado.solTexto || '').trim();
+          if (!txt) { avisar('Escribe primero la solución.'); return; }
+          mio = {solucion: txt, ts: Date.now()};
+        }
+        const nota = (estado.contra === f.id ? estado.contraTexto || '' : estado.notaProp || '').trim();
+        const ciegas = {[yo]: mio};
+        // si ya había un acuerdo en curso, la respuesta de la pareja también va
+        const pr0 = f.propuesta && f.propuesta.accion === 'solucionada' ? f.propuesta : null;
+        if (pr0) { const suya = [...versionesDe(pr0)].reverse().find((v) => v.por !== yo) || (pr0.ciega && pr0.ciega.por !== yo ? pr0.ciega : null); if (suya) ciegas[suya.por] = soloRespuesta(suya); }
+        estado.proponiendo = null; estado.armado = []; estado.solTexto = ''; estado.notaProp = ''; estado.contra = null; estado.contraTexto = '';
+        const ok = await guardar(f, {estado: 'ayuda', propuesta: null, ayuda: nota || (esDeSubasta(f) ? '¿Está bien esta subasta?' : '¿Está bien esta solución?'), ayudaSubasta: null, enviadaDiego: Date.now(), enviadaPor: yo, ciegasDiego: ciegas, vistoDiego: {}});
+        if (ok) avisar('Pasó a Diego. Tu pareja va a poner la suya sin ver la tuya.');
+      });
       const enviar = boton('Enviar a mi pareja', 'ok', async () => {
         if (!esDeSubasta(f)) {
           const txt = (estado.solTexto || '').trim();
@@ -1279,7 +1306,7 @@
         await proponer('solucionada', {subasta: voces});
       });
       const cancelar = boton('Cancelar', 'sec', () => { estado.proponiendo = null; estado.armado = []; estado.solTexto = ''; estado.notaProp = ''; });
-      acc.append(enviar, cancelar);
+      acc.append(enviar, aDiego, cancelar);
       p.append(acc);
       return;
     }
@@ -1289,7 +1316,7 @@
     if (f.estado === 'solucionada') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Propones una solución, tu pareja pone la suya sin verla, y la mano queda solucionada cuando los dos están de acuerdo.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.pregVoces = null; estado.revTexto = ''; estado.revVoces = null; estado.notaProp = ''; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.pregVoces = null; estado.pregCiegas = null; estado.dgcVoces = null; estado.dgcTexto = ''; estado.dgcDe = null; estado.revTexto = ''; estado.revVoces = null; estado.notaProp = ''; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
@@ -1443,6 +1470,53 @@
   function bloqueDiego(f) {
     const caja = el('div', 'dg');
     const rs = respuestasDe(f); const etapa = etapaDiego(f);
+    const env = enviadorDe(f); const ciegas = f.ciegasDiego || {};
+    // a ciegas: primero tu respuesta, después ves la propuesta y lo que diga Diego
+    if (debeCiegaDiego(f)) {
+      const aviso = el('div', 'propuesta'); aviso.textContent = `${persona(env) || 'Tu pareja'} la mandó a Diego. Antes de ver lo que propuso${rs.length ? ' y lo que respondió Diego' : ''}, pon tu ${esDeSubasta(f) ? 'subasta' : 'solución'}.`;
+      const mio = cajaDe(yo);
+      if (esDeSubasta(f)) {
+        if (!estado.dgcVoces || estado.dgcDe !== f.id) { estado.dgcVoces = (f.subasta || []).slice(); estado.dgcDe = f.id; }
+        mio.append(cabDe(yo, 'tu subasta', 'toca una voz para cambiarla antes de enviar'), armador(f.dador, estado.dgcVoces));
+      } else {
+        const area = el('textarea', 'nota'); area.id = 'dgc-' + f.id; area.value = estado.dgcDe === f.id ? estado.dgcTexto || '' : ''; area.placeholder = 'Qué había que hacer, según tú.';
+        area.addEventListener('input', () => { estado.dgcTexto = area.value; estado.dgcDe = f.id; });
+        mio.append(cabDe(yo, 'tu solución'), area);
+      }
+      const b = el('button', 'boton ok', 'Enviar mi respuesta'); b.type = 'button';
+      b.addEventListener('click', async () => {
+        let v;
+        if (esDeSubasta(f)) { const voces = (estado.dgcVoces || []).slice(); if (!voces.length || malasDe(voces).size) { avisar('Arma una subasta válida.'); return; } v = {subasta: voces, ts: Date.now()}; }
+        else { const txt = (estado.dgcTexto || '').trim(); if (!txt) { avisar('Escribe primero tu respuesta.'); return; } v = {solucion: txt, ts: Date.now()}; }
+        b.disabled = true;
+        estado.dgcVoces = null; estado.dgcTexto = ''; estado.dgcDe = null;
+        await guardar(f, {ciegasDiego: {...ciegas, [yo]: v}});
+        pintar(); abrir(f.id, true);
+      });
+      const acc = el('div', 'acciones'); acc.appendChild(b);
+      caja.append(aviso, mio, acc);
+      return caja;
+    }
+    // lo que puso cada uno, con su color, y si calza con lo último de Diego
+    const ultDiego = rs.length ? rs[rs.length - 1] : null;
+    const respuestasPareja = () => {
+      const ids = Object.keys(ciegas).sort((a, b) => (a === env ? -1 : b === env ? 1 : 0));
+      const w = el('div', 'dg-nuestras');
+      if (ids.length) {
+        const comp = el('div', 'acu-comp');
+        ids.forEach((id) => {
+          const c = verRespuesta(f, {por: id, ...ciegas[id]}, id === env ? 'propuso' : 'respondió a ciegas');
+          if (ultDiego && ultDiego.subasta && ultDiego.subasta.length && ciegas[id].subasta) {
+            const ok = JSON.stringify(ciegas[id].subasta) === JSON.stringify(ultDiego.subasta);
+            c.appendChild(el('div', 'acu-estado ' + (ok ? 'si' : 'no'), ok ? 'Coincide con Diego' : 'No coincide con Diego'));
+          }
+          comp.appendChild(c);
+        });
+        w.appendChild(comp);
+      }
+      if (env && !ids.some((id) => id !== env)) w.appendChild(el('div', 'sub', env === yo ? 'Tu pareja todavía no pone su respuesta.' : `Falta la respuesta de ${ROL === 'diego' ? 'la pareja' : 'tu pareja'}.`));
+      return w;
+    };
     const primera = f.ayuda || f.ayudaSubasta || f.estado === 'ayuda' ? [{quien: 'pareja', texto: f.ayuda || f.nota, subasta: f.ayudaSubasta, ts: f.enviadaDiego || 0, inicial: true}] : [];
     const hilo = [...primera, ...rs.map((x, i) => ({...x, quien: 'diego', i})), ...(f.revisiones || []).map((x) => ({...x, quien: 'pareja'}))].sort((a, b) => (a.ts || 0) - (b.ts || 0));
     hilo.forEach((x) => {
@@ -1451,7 +1525,9 @@
         m.append(el('div', 'guardado', x.inicial ? `Pregunta${x.ts ? ' · ' + hace(x.ts) : ''}` : `${quien === 'Tú' ? 'Pediste' : quien + ' pidió'} revisar · ${hace(x.ts)}`));
         if (x.texto) { const t = el('div'); t.appendChild(palos(x.texto)); m.appendChild(t); } else if (x.inicial) m.appendChild(el('div', 'sub', 'Todavía sin pregunta escrita.'));
         if (x.subasta && x.subasta.length) m.appendChild(subastaCompacta(f.dador, x.subasta));
-        caja.appendChild(m); return;
+        caja.appendChild(m);
+        if (x.inicial) caja.appendChild(respuestasPareja());
+        return;
       }
       const ultima = x.i === rs.length - 1;
       const r = el('div', 'dg-resp' + (ultima ? '' : ' antigua'));
@@ -1470,25 +1546,25 @@
     if (!rs.length) {
       caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.'));
       // manos que se mandaron sin pregunta: se puede escribir ahora
-      if (estado.preguntando !== f.id) { const bq = el('button', 'boton sec', 'Editar la pregunta'); bq.type = 'button'; bq.addEventListener('click', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; estado.pregVoces = f.ayudaSubasta ? f.ayudaSubasta.slice() : null; abrir(f.id, true); }); caja.appendChild(bq); }
+      if (estado.preguntando !== f.id && (!enviadorDe(f) || enviadorDe(f) === yo)) { const bq = el('button', 'boton sec', 'Editar la pregunta'); bq.type = 'button'; bq.addEventListener('click', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; estado.pregVoces = f.ayudaSubasta ? f.ayudaSubasta.slice() : null; abrir(f.id, true); }); caja.appendChild(bq); }
       return caja;
     }
     if (etapa === 'pendientes') { caja.appendChild(el('div', 'pendiente', 'Le pidieron revisar: esperando su nueva respuesta.')); return caja; }
-    if (f.diegoResuelta) { caja.appendChild(el('div', 'sub', 'Resuelta: la vieron los dos.')); return caja; }
+    if (f.diegoResuelta) { caja.appendChild(el('div', 'sub', 'Resuelta: los dos quedaron de acuerdo con Diego.')); return caja; }
     // confirmación de los dos, o devolvérsela a Diego
     const vistos = Object.keys(f.vistoDiego || {});
     const conf = el('div', 'propuesta');
     const yaVi = vistos.includes(yo);
-    conf.appendChild(el('div', '', yaVi ? 'Ya la viste. Falta que tu pareja la vea.' : vistos.length ? `${nombre(vistos[0])} ya la vio. Falta que la veas tú.` : 'Cuando los dos vean la respuesta, la mano queda resuelta.'));
+    conf.appendChild(el('div', '', yaVi ? 'Ya estás de acuerdo con Diego. Falta tu pareja.' : vistos.length ? `${persona(vistos[0]) || nombre(vistos[0])} ya está de acuerdo con Diego. Falta que lo confirmes tú.` : 'Cuando los dos estén de acuerdo con lo que dijo Diego, la mano queda resuelta.'));
     const acc = el('div', 'acciones');
     if (!yaVi || modo === 'demo') {
-      const b = el('button', 'boton ok', 'La vi'); b.type = 'button';
+      const b = el('button', 'boton ok', 'Estoy de acuerdo con Diego'); b.type = 'button';
       b.addEventListener('click', async () => {
         b.disabled = true;
         const v2 = {...(f.vistoDiego || {}), [modo === 'demo' && yaVi ? 'pareja-demo' : yo]: Date.now()};
         const listos = Object.keys(v2).length >= 2;
         const ok = await guardar(f, listos ? {vistoDiego: v2, diegoResuelta: true, estado: 'solucionada'} : {vistoDiego: v2});
-        if (ok) avisar(listos ? 'Quedó resuelta.' : 'Listo. Falta que la vea tu pareja.');
+        if (ok) avisar(listos ? 'Quedó resuelta.' : 'Listo. Falta que tu pareja confirme.');
         pintar(); abrir(f.id, true);
       });
       acc.appendChild(b);
