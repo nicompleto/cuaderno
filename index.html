@@ -924,18 +924,8 @@
       f.practica.forEach((p) => { const r = el('div', 'preg'); const fi = SISTEMA.find((x) => x.id === p.tema); r.append(el('span', '', `${p.tipo === 'salida' ? 'Salida' : 'Subasta'} desde ${NOM[p.asiento]}${fi ? ' · ' + fi.titulo : ''}`)); const a = el('span'); a.append('Respuesta: '); a.appendChild(palos(p.respuesta)); r.appendChild(a); ps.appendChild(r); });
       bloque('Para practicar', ps);
     }
-    // conversación entre ustedes dos, en todas las manos; lo de Diego va en su propio bloque
-    {
-      const hilo = el('div', 'hilo');
-      const msgs = el('div', 'hilo'); msgs.id = 'hilo-msgs'; pintarHilo(f, msgs); hilo.appendChild(msgs);
-      if (ROL !== 'diego') {
-        const esc = el('form', 'escribir'); const inp = el('input'); inp.id = 'com-' + f.id; inp.placeholder = 'Escribir un comentario'; inp.setAttribute('aria-label', 'Escribir un comentario');
-        const bt = el('button', 'boton sec', 'Enviar'); bt.type = 'submit'; esc.append(inp, bt);
-        esc.addEventListener('submit', (e) => { e.preventDefault(); const tx = inp.value.trim(); if (!tx) return; inp.value = ''; comentar(f, tx); });
-        hilo.appendChild(esc);
-      }
-      bloque('Comentarios', hilo);
-    }
+    // sin comentarios sueltos: lo que se conversa va en el acuerdo de la solución o en el hilo con Diego
+    // (los comentarios antiguos siguen guardados en la base)
     pie(f);
     const d = $('#detalle'); d.classList.add('abierto'); d.setAttribute('aria-hidden', 'false');
     document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', String(x.dataset.id === id)));
