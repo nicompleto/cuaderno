@@ -1331,10 +1331,10 @@
   // WhatsApp: abre el chat con el mensaje ya escrito; uno elige a Diego y aprieta enviar
   const URL_CUADERNO = 'https://nicompleto.github.io/cuaderno/';
   const linkWA = (texto) => 'https://wa.me/?text=' + encodeURIComponent(texto);
-  const textoWAMano = (f, revision) => `Hola Diego! ${revision ? 'Te devolvimos para revisar' : 'Te mandamos'} la mano ${f.mano} de ${f.torneo} (${fecha(f.fecha)}) en el cuaderno:\n${URL_CUADERNO}`;
+  const TEXTO_WA = `Hola Diego! Tienes manos nuevas para revisar en el cuaderno de bridge:\n${URL_CUADERNO}`;
   function avisarWA(t, f, revision) {
     const a = $('#aviso'); a.textContent = '';
-    const wa = el('a', 'wa-aviso', 'Avisarle por WhatsApp'); wa.href = linkWA(textoWAMano(f, revision)); wa.target = '_blank'; wa.rel = 'noopener';
+    const wa = el('a', 'wa-aviso', 'Avisarle por WhatsApp'); wa.href = linkWA(TEXTO_WA); wa.target = '_blank'; wa.rel = 'noopener';
     const x = el('button', 'wa-cerrar', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar');
     x.addEventListener('click', () => a.classList.remove('ver'));
     wa.addEventListener('click', () => setTimeout(() => a.classList.remove('ver'), 300));
@@ -1481,7 +1481,7 @@
     b.disabled = !pend.length;
     b.addEventListener('click', () => abrir2(true)); otra.addEventListener('click', () => abrir2(false));
     const wa = el('a', 'boton wa', 'Avisarle por WhatsApp'); wa.target = '_blank'; wa.rel = 'noopener';
-    if (pend.length) { const n = pend.length; wa.href = linkWA(`Hola Diego! Te ${n === 1 ? 'dejamos una mano' : 'dejamos ' + n + ' manos'} para revisar en el cuaderno:\n${pend.map((f) => `- Mano ${f.mano}, ${f.torneo}`).join('\n')}\n${URL_CUADERNO}`); } else wa.setAttribute('aria-disabled', 'true');
+    if (pend.length) wa.href = linkWA(TEXTO_WA); else wa.setAttribute('aria-disabled', 'true');
     b.textContent = '✉ Correo';
     caja.append(wa, b, el('span', 'sub', pend.length ? `${pend.length} ${pend.length === 1 ? 'mano espera' : 'manos esperan'} su respuesta` : 'No hay manos esperando a Diego'), otra);
     otra.hidden = !pend.length;
