@@ -201,6 +201,13 @@
   .acu-tarjeta h4 { margin: 0; font-size: 12px; color: var(--tenue); font-weight: 600; }
   .acu-tarjeta .bbo-sub { max-width: none; }
   .acu-texto { font-size: 13px; color: var(--apagado); border-left: 3px solid var(--aviso); padding-left: 8px; }
+  /* cada subasta o texto lleva el color de quien lo hizo: Belén morado, Nico azul */
+  .de-jug { border: 2px solid var(--jug, var(--linea)); background: color-mix(in srgb, var(--jug, var(--acento)) 9%, var(--panel)); border-radius: 12px; padding: 10px 12px; }
+  .de-jug .acu-texto { border-left-color: var(--jug, var(--aviso)); color: var(--tinta); }
+  .de-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--apagado); }
+  .de-cab .quien { background: var(--jug, var(--acento)); color: #fff; font-weight: 700; font-size: 13px; padding: 2px 10px; border-radius: 999px; }
+  .de-cab .ojo { color: var(--jug, var(--acento)); }
+  .de-jug textarea { border-color: color-mix(in srgb, var(--jug, var(--acento)) 55%, var(--linea)); }
   .acu-estado { font-weight: 600; font-size: 14px; }
   .acu-estado.si { color: var(--ok); } .acu-estado.no { color: var(--mal); }
   .etq.nueva { background: var(--diego); border-color: var(--diego); color: #fff; font-weight: 600; }
@@ -842,6 +849,16 @@
   // por lo general Nico va en Este (o Sur) y Belén en Oeste (o Norte)
   const nosDe = (f) => (f.linea === 'EO' ? {E: 'Nico', O: 'Belén'} : ASIENTO);
   const claseJug = (n) => (n === 'Belén' ? 'jug-b' : n === 'Nico' ? 'jug-n' : '');
+  // de una cuenta a Belén o Nico, para pintar lo que hace cada uno con su color
+  const persona = (id) => { const n = ((id === yo ? (NOMBRES[id] || '') + ' ' + yo : NOMBRES[id] || id) || '').toLowerCase(); return n.includes('bel') ? 'Belén' : n.includes('nico') ? 'Nico' : ''; };
+  // cabecera con el nombre en su color
+  function cabDe(id, texto, ojo) {
+    const h = el('div', 'de-cab'); const quien = persona(id) || (id === yo ? 'Tú' : nombre(id));
+    h.append(el('span', 'quien', quien + (id === yo && persona(id) ? ' (tú)' : '')), el('span', '', texto));
+    if (ojo) h.appendChild(el('span', 'ojo', ojo));
+    return h;
+  }
+  const cajaDe = (id, cls) => el('div', `${cls || ''} de-jug ${claseJug(persona(id))}`);
   function nombreLado(lado, nos) {
     if (!nos[lado]) return el('div', 'nom', NOM[lado]);
     const d = el('div', 'nom-jug'); d.append(el('span', 'quien', nos[lado]), el('span', 'asiento', NOM[lado]));
@@ -885,7 +902,7 @@
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
     if (f.jugadas && f.jugadas.length) bloque('Las cuatro manos y la jugada', visorJugada(f)); else bloque('Las cuatro manos', mesa(f));
     const res = f.resultado ? el('div', 'guardado') : null; if (res) res.appendChild(palos(f.resultado));
-    bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'), ...(res ? [res] : []));
+    bloque('La subasta en el torneo', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'), ...(res ? [res] : []));
     // subasta correcta: la arma quien propone marcarla como solucionada y la confirma el otro
     const porQuien = (id) => (nombre(id) === 'Tú' ? 'ti' : nombre(id));
     if (estado.preguntando === f.id) {
@@ -897,14 +914,15 @@
     }
     const prSol = f.propuesta && f.propuesta.accion === 'solucionada';
     if (estado.proponiendo === f.id) {
-      const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
+      const caja = cajaDe(yo, 'dg-form'); caja.id = 'armar-subasta';
+      caja.appendChild(cabDe(yo, esDeSubasta(f) ? 'tu subasta' : 'tu solución', esDeSubasta(f) ? 'edítala antes de enviar' : ''));
       if (estado.contra === f.id) {
         const area = el('textarea', 'nota'); area.id = 'contra-' + f.id; area.value = estado.contraTexto || ''; area.placeholder = 'Explícale a tu pareja por qué.';
         area.addEventListener('input', () => { estado.contraTexto = area.value; });
         caja.append(el('div', 'sub', 'Tu explicación'), area);
       }
       if (esDeSubasta(f)) {
-        caja.append(el('div', 'sub', 'Toca una voz para cambiarla, o el + para agregar. Tu pareja va a responder sin verla.'), armador(f.dador, estado.armado));
+        caja.append(el('div', 'sub', 'Toca una voz para cambiarla, o el + para agregar.'), armador(f.dador, estado.armado));
       } else {
         const area = el('textarea', 'nota'); area.id = 'solucion-' + f.id; area.value = estado.solTexto || ''; area.placeholder = 'Qué había que hacer: la línea de juego, la defensa o la salida correcta.';
         area.addEventListener('input', () => { estado.solTexto = area.value; });
@@ -1086,7 +1104,7 @@
     return mias.length ? mias[mias.length - 1] : null;
   }
   function verRespuesta(f, v, titulo) {
-    const c = el('div', 'acu-tarjeta'); c.appendChild(el('h4', '', titulo));
+    const c = cajaDe(v.por, 'acu-tarjeta'); c.appendChild(cabDe(v.por, titulo));
     if (v.subasta) c.appendChild(subastaCompacta(f.dador, v.subasta));
     else { const t = el('div', 'concl-txt'); t.textContent = v.solucion || ''; c.appendChild(t); }
     if (v.texto) { const t = el('div', 'acu-texto'); t.appendChild(palos(v.texto)); c.appendChild(t); }
@@ -1094,15 +1112,15 @@
   }
   function bloqueAcuerdo(f) {
     const pr = f.propuesta; const actual = actualDe(pr); const caja = el('div', 'acuerdo');
-    const otro = nombre(actual.por);
+    const otro = persona(actual.por) || nombre(actual.por);
     if (actual.por === yo) {
       const yaRespondio = versionesDe(pr).some((v) => v.por !== yo) || (pr.ciega && pr.ciega.por !== yo);
       // si respondía a una propuesta de mi pareja, la suya sigue a la vista junto a la mía
       const suyas = versionesDe(pr).filter((v) => v.por !== yo);
       if (suyas.length) {
-        const comp = el('div', 'acu-comp'); comp.append(verRespuesta(f, suyas[suyas.length - 1], `Propuesta de ${nombre(suyas[suyas.length - 1].por)}`), verRespuesta(f, actual, 'Tu versión'));
+        const comp = el('div', 'acu-comp'); comp.append(verRespuesta(f, suyas[suyas.length - 1], 'su propuesta'), verRespuesta(f, actual, 'tu versión, ya enviada'));
         caja.appendChild(comp);
-      } else caja.appendChild(verRespuesta(f, actual, 'Tu propuesta'));
+      } else caja.appendChild(verRespuesta(f, actual, 'tu propuesta, ya enviada'));
       caja.appendChild(el('div', 'propuesta', yaRespondio ? 'Esperando que tu pareja la revise.' : 'Esperando que tu pareja responda sin ver la tuya.'));
       return caja;
     }
@@ -1113,17 +1131,18 @@
       caja.appendChild(aviso);
       if (esDeSubasta(f)) {
         if (!estado.ciegaVoces || estado.ciegaDe !== f.id) { estado.ciegaVoces = (f.subasta || []).slice(); estado.ciegaDe = f.id; }
-        caja.appendChild(armador(f.dador, estado.ciegaVoces));
+        const mio = cajaDe(yo); mio.append(cabDe(yo, 'tu subasta', 'toca una voz para cambiarla antes de enviar'), armador(f.dador, estado.ciegaVoces));
+        caja.appendChild(mio);
       } else {
         const area = el('textarea', 'nota'); area.id = 'ciega-' + f.id; area.value = estado.ciegaDe === f.id ? estado.ciegaTexto || '' : ''; area.placeholder = 'Qué había que hacer, según tú.';
         area.addEventListener('input', () => { estado.ciegaTexto = area.value; estado.ciegaDe = f.id; });
-        caja.appendChild(area);
+        const mio = cajaDe(yo); mio.append(cabDe(yo, 'tu solución'), area); caja.appendChild(mio);
       }
       return caja;
     }
     // las dos respuestas, lado a lado
     const comp = el('div', 'acu-comp');
-    const suya = verRespuesta(f, actual, `Propuesta de ${otro}`);
+    const suya = verRespuesta(f, actual, 'su propuesta');
     // la decisión va pegada a la propuesta de la pareja
     if (estado.contra !== f.id && ROL !== 'diego') {
       const que = esDeSubasta(f) ? 'su subasta' : 'su solución';
@@ -1133,13 +1152,13 @@
         bt(`No estoy de acuerdo con ${que}`, 'sec', () => { estado.contra = f.id; estado.contraTexto = ''; }));
       suya.appendChild(acc);
     }
-    comp.append(suya, verRespuesta(f, mia, 'Tu respuesta'));
+    comp.append(suya, verRespuesta(f, mia, 'tu respuesta'));
     caja.appendChild(comp);
     caja.appendChild(el('div', 'acu-estado ' + (igual(actual, mia) ? 'si' : 'no'), igual(actual, mia) ? 'Pusieron lo mismo.' : 'No coinciden.'));
     if (estado.contra === f.id) {
       const area = el('textarea', 'nota'); area.id = 'contra-' + f.id; area.value = estado.contraTexto || ''; area.placeholder = `Explícale a ${otro} por qué crees que es distinto.`;
       area.addEventListener('input', () => { estado.contraTexto = area.value; });
-      caja.appendChild(area); setTimeout(() => area.focus(), 60);
+      const mio = cajaDe(yo); mio.append(cabDe(yo, `por qué no estás de acuerdo`), area); caja.appendChild(mio); setTimeout(() => area.focus(), 60);
     }
     return caja;
   }
