@@ -1090,7 +1090,13 @@
     const otro = nombre(actual.por);
     if (actual.por === yo) {
       const yaRespondio = versionesDe(pr).some((v) => v.por !== yo) || (pr.ciega && pr.ciega.por !== yo);
-      caja.append(verRespuesta(f, actual, 'Tu propuesta'), el('div', 'propuesta', yaRespondio ? 'Esperando que tu pareja la revise.' : 'Esperando que tu pareja responda sin ver la tuya.'));
+      // si respondía a una propuesta de mi pareja, la suya sigue a la vista junto a la mía
+      const suyas = versionesDe(pr).filter((v) => v.por !== yo);
+      if (suyas.length) {
+        const comp = el('div', 'acu-comp'); comp.append(verRespuesta(f, suyas[suyas.length - 1], `Propuesta de ${nombre(suyas[suyas.length - 1].por)}`), verRespuesta(f, actual, 'Tu versión'));
+        caja.appendChild(comp);
+      } else caja.appendChild(verRespuesta(f, actual, 'Tu propuesta'));
+      caja.appendChild(el('div', 'propuesta', yaRespondio ? 'Esperando que tu pareja la revise.' : 'Esperando que tu pareja responda sin ver la tuya.'));
       return caja;
     }
     const mia = miRespuesta(pr);
@@ -1131,7 +1137,14 @@
       const resolver = (v) => guardar(f, v.subasta ? {estado: 'solucionada', propuesta: null, subastaCorrecta: v.subasta, subastaPor: v.por} : {estado: 'solucionada', propuesta: null, solucion: v.solucion, solucionPor: v.por})
         .then((ok) => ok && avisar('Quedó como solucionada.'));
       if (actual.por === yo) {
-        acc.append(boton('Retirar propuesta', 'sec', () => guardar(f, {propuesta: null})), mandarDiego());
+        const vs = versionesDe(pr);
+        if (vs.length > 1) {
+          // retirar mi versión: vuelve a la de mi pareja, con mi respuesta a ciegas para comparar de nuevo
+          acc.append(boton('Retirar mi versión', 'sec', () => {
+            const antes = vs.slice(0, -1); const prev = antes[antes.length - 1];
+            return guardar(f, {propuesta: {accion: 'solucionada', por: prev.por, ts: prev.ts, subasta: prev.subasta || null, solucion: prev.solucion || null, versiones: antes, ciega: {por: yo, subasta: actual.subasta || null, solucion: actual.solucion || null, ts: actual.ts}}});
+          }), mandarDiego());
+        } else acc.append(boton('Retirar propuesta', 'sec', () => guardar(f, {propuesta: null})), mandarDiego());
         p.appendChild(acc); return;
       }
       const mia = miRespuesta(pr);
