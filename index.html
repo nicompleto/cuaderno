@@ -680,7 +680,7 @@
     pintar();
     // el detalle se actualiza al momento; si alguien está escribiendo en él, se respeta lo que está escribiendo
     if (!estado.abierta) return;
-    const editando = ($('#concl') && $('#concl').dataset.editando) || estado.pidiendoRevision || estado.diegoEditando || estado.proponiendo || estado.editandoCom;
+    const editando = ($('#concl') && $('#concl').dataset.editando) || estado.pidiendoRevision || estado.diegoEditando || estado.proponiendo || estado.editandoCom || estado.preguntando;
     if (!editando && !$('#detalle').contains(document.activeElement)) { abrir(estado.abierta, true); return; }
     const f = F.find((x) => x.id === estado.abierta); if (!f) return;
     const hilo = $('#hilo-msgs'); if (hilo && !estado.editandoCom) pintarHilo(f, hilo);
@@ -808,7 +808,7 @@
         c.appendChild(el('div', 'dia', t));
         deTipo.forEach((f) => {
           const r = el('button', 'fila' + (f.propuesta ? ' espera' : f.estado === 'pendiente' ? ' revisar' : f.estado === 'ayuda' ? ' con-diego' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
-          r.append(el('span', `estado e-${f.estado}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || 'Sin notas todavía'));
+          r.append(el('span', `estado e-${f.estado}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (resumenMano(f) ? '' : ' vacia'), resumenMano(f) || f.tipo));
           const chips = el('span', 'chips');
           if (f.propuesta) chips.appendChild(ROL === 'diego' ? el('span', 'etq conf', 'Por confirmar') : f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', `Confirmar: ${f.propuesta.accion === 'ayuda' ? 'mandar a Diego' : 'solucionada'}`));
           if (!f.propuesta && f.estado === 'pendiente') chips.appendChild(el('span', 'etq revisar', 'Por revisar'));
@@ -838,6 +838,7 @@
   }
   // los errores de subasta (y los malentendidos) se resuelven con una subasta; el resto, con una solución escrita
   const esDeSubasta = (f) => f.tipo === 'Subasta' || f.tipo === 'Malentendido';
+  const resumenMano = (f) => (f.estado === 'ayuda' || f.diegoResuelta ? f.ayuda : f.propuesta && f.propuesta.solucion ? f.propuesta.solucion : f.solucion) || f.nota || '';
   function mesa(f) {
     const m = el('div', 'mesa');
     const nos = nosDe(f);
@@ -875,6 +876,13 @@
     bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'), ...(res ? [res] : []));
     // subasta correcta: la arma quien propone marcarla como solucionada y la confirma el otro
     const porQuien = (id) => (nombre(id) === 'Tú' ? 'ti' : nombre(id));
+    if (estado.preguntando === f.id) {
+      const caja = el('div', 'dg-form');
+      const area = el('textarea', 'nota diego'); area.id = 'pregunta-' + f.id; area.value = estado.pregTexto || ''; area.placeholder = 'Qué pasó y qué le quieren preguntar.';
+      area.addEventListener('input', () => { estado.pregTexto = area.value; });
+      caja.append(el('div', 'sub', 'Diego lo va a ver junto con la mano.'), area);
+      bloque('Pregunta para Diego', caja);
+    }
     if (estado.proponiendo === f.id && !esDeSubasta(f)) {
       const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
       const area = el('textarea', 'nota'); area.id = 'solucion-' + f.id; area.value = estado.solTexto || ''; area.placeholder = 'Qué había que hacer: la línea de juego, la defensa o la salida correcta.';
@@ -904,7 +912,6 @@
       bloque('Subasta correcta', caja);
     }
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
-    bloque('Descripción', conclusion(f));
     if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
     if (f.estado === 'solucionada' && f.practica.length) { // la práctica está en pausa: solo se muestra si ya hay preguntas
       const ps = el('div', 'preguntas');
@@ -1087,6 +1094,18 @@
       return;
     }
     const acc = el('div', 'acciones');
+    if (estado.preguntando === f.id) {
+      const enviar = boton('Mandar a Diego', 'diego', async () => {
+        const txt = (estado.pregTexto || '').trim();
+        if (!txt) { avisar('Escribe primero qué le quieren preguntar.'); return; }
+        estado.preguntando = null; estado.pregTexto = '';
+        const ok = await guardar(f, {estado: 'ayuda', propuesta: null, ayuda: txt, enviadaDiego: f.estado === 'ayuda' && f.enviadaDiego ? f.enviadaDiego : Date.now()});
+        if (ok) avisar('Pasó a Diego.');
+      });
+      const cancelar = boton('Cancelar', 'sec', () => { estado.preguntando = null; estado.pregTexto = ''; });
+      acc.append(enviar, cancelar); p.append(acc);
+      return;
+    }
     const proponer = (accion, extra) => guardar(f, {propuesta: {accion, por: yo, ts: Date.now(), ...(extra || {})}}).then((ok) => ok && avisar('Listo. Tu pareja tiene que confirmarlo.'));
     if (estado.proponiendo === f.id) {
       const enviar = boton('Proponer como solucionada', 'ok', async () => {
@@ -1107,12 +1126,12 @@
       p.append(acc);
       return;
     }
-    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.solTexto = f.solucion || ''; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
-    if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => guardar(f, {estado: 'ayuda', propuesta: null, enviadaDiego: Date.now()}).then((ok) => ok && avisar('Pasó a Diego.'))));
+    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.solTexto = f.solucion || f.nota || ''; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
+    if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); }));
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Para marcarla como solucionada, confirman los dos.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
@@ -1217,7 +1236,7 @@
     if (!fs2.length) l.appendChild(el('div', 'vacio', 'Nada por aquí.'));
     fs2.forEach((f) => {
       const r = el('button', 'fila'); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
-      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (f.nota ? '' : ' vacia'), f.nota || f.tipo));
+      r.append(el('span', `estado e-${tab === 'resueltas' ? 'solucionada' : 'ayuda'}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (resumenMano(f) ? '' : ' vacia'), resumenMano(f) || f.tipo));
       const chips = el('span', 'chips');
       if (tab === 'pendientes' && espera(f)) {
         const dias = (Date.now() - espera(f)) / 86400000;
@@ -1266,11 +1285,12 @@
   function bloqueDiego(f) {
     const caja = el('div', 'dg');
     const rs = respuestasDe(f); const etapa = etapaDiego(f);
-    const hilo = [...rs.map((x, i) => ({...x, quien: 'diego', i})), ...(f.revisiones || []).map((x) => ({...x, quien: 'pareja'}))].sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    const primera = f.ayuda ? [{quien: 'pareja', texto: f.ayuda, ts: f.enviadaDiego || 0, inicial: true}] : [];
+    const hilo = [...primera, ...rs.map((x, i) => ({...x, quien: 'diego', i})), ...(f.revisiones || []).map((x) => ({...x, quien: 'pareja'}))].sort((a, b) => (a.ts || 0) - (b.ts || 0));
     hilo.forEach((x) => {
       if (x.quien === 'pareja') {
         const m = el('div', 'dg-pedido'); const quien = nombre(x.por);
-        m.append(el('div', 'guardado', `${quien === 'Tú' ? 'Pediste' : quien + ' pidió'} revisar · ${hace(x.ts)}`));
+        m.append(el('div', 'guardado', x.inicial ? `Pregunta${x.ts ? ' · ' + hace(x.ts) : ''}` : `${quien === 'Tú' ? 'Pediste' : quien + ' pidió'} revisar · ${hace(x.ts)}`));
         if (x.texto) { const t = el('div'); t.appendChild(palos(x.texto)); m.appendChild(t); }
         caja.appendChild(m); return;
       }
@@ -1288,7 +1308,12 @@
       const b = el('button', 'boton sec', 'Editar respuesta'); b.type = 'button'; b.addEventListener('click', () => { estado.diegoEditando = f.id; abrir(f.id, true); }); caja.appendChild(b);
       return caja;
     }
-    if (!rs.length) { caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.')); return caja; }
+    if (!rs.length) {
+      caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.'));
+      // manos que se mandaron sin pregunta: se puede escribir ahora
+      if (!f.ayuda && estado.preguntando !== f.id) { const bq = el('button', 'boton sec', 'Escribir la pregunta para Diego'); bq.type = 'button'; bq.addEventListener('click', () => { estado.preguntando = f.id; estado.pregTexto = f.nota || ''; abrir(f.id, true); }); caja.appendChild(bq); }
+      return caja;
+    }
     if (etapa === 'pendientes') { caja.appendChild(el('div', 'pendiente', 'Le pidieron revisar: esperando su nueva respuesta.')); return caja; }
     if (f.diegoResuelta) { caja.appendChild(el('div', 'sub', 'Resuelta: la vieron los dos.')); return caja; }
     // confirmación de los dos, o devolvérsela a Diego
