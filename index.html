@@ -68,6 +68,8 @@
   .boton { border: 0; background: var(--tinta); color: var(--fondo); border-radius: 8px; padding: 8px 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .boton.sec { background: var(--hundido); color: var(--tinta); }
   .boton.diego { background: var(--diego); color: #fff; }
+  .boton.wa { background: #1fa855; color: #fff; text-decoration: none; display: inline-flex; align-items: center; }
+  .boton.wa[aria-disabled] { opacity: .45; pointer-events: none; }
   .boton.ok { background: var(--ok); color: #fff; }
   .boton:disabled { opacity: .5; cursor: default; }
   .tema { border: 1px solid var(--linea); background: var(--panel); border-radius: 8px; width: 36px; height: 34px; cursor: pointer; }
@@ -334,6 +336,8 @@
   .preg { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; background: var(--hundido); border-radius: 8px; font-size: 14px; }
   .aviso { position: fixed; left: 50%; bottom: max(20px, env(safe-area-inset-bottom, 0px)); transform: translate(-50%, 220%); visibility: hidden; background: var(--tinta); color: var(--fondo); padding: 10px 16px; border-radius: 10px; font-size: 14px; transition: transform .3s cubic-bezier(.16, 1, .3, 1); z-index: 40; max-width: calc(100% - 32px); }
   .aviso.ver { transform: translate(-50%, 0); visibility: visible; }
+  .aviso .wa-aviso { display: inline-block; margin-left: 6px; background: #1fa855; color: #fff; padding: 5px 10px; border-radius: 7px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .aviso .wa-cerrar { background: none; border: 0; color: inherit; opacity: .7; font-size: 18px; line-height: 1; margin-left: 8px; cursor: pointer; vertical-align: middle; }
 
   /* práctica: misma paleta que el cuaderno, sin reloj ni animaciones */
   .pr { display: grid; gap: 16px; max-width: 860px; }
@@ -1264,7 +1268,7 @@
         const ciegas = estado.pregCiegas || {};
         estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null; estado.pregCiegas = null;
         const ok = await guardar(f, yaEnDiego ? {ayuda: txt, ayudaSubasta: sub} : {estado: 'ayuda', propuesta: null, ayuda: txt, ayudaSubasta: sub, enviadaDiego: Date.now(), enviadaPor: yo, ciegasDiego: ciegas, vistoDiego: {}});
-        if (ok) avisar(yaEnDiego ? 'Pregunta guardada.' : 'Pasó a Diego. Ya no vuelve atrás: se resuelve con su respuesta.');
+        if (ok) { if (yaEnDiego) avisar('Pregunta guardada.'); else avisarWA('Pasó a Diego.', f); }
       });
       const cancelar = boton('Cancelar', 'sec', () => { estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null; estado.pregCiegas = null; });
       acc.append(enviar, cancelar); p.append(acc);
@@ -1296,7 +1300,7 @@
         if (pr0) { const suya = [...versionesDe(pr0)].reverse().find((v) => v.por !== yo) || (pr0.ciega && pr0.ciega.por !== yo ? pr0.ciega : null); if (suya) ciegas[suya.por] = soloRespuesta(suya); }
         estado.proponiendo = null; estado.armado = []; estado.solTexto = ''; estado.notaProp = ''; estado.contra = null; estado.contraTexto = '';
         const ok = await guardar(f, {estado: 'ayuda', propuesta: null, ayuda: nota || (esDeSubasta(f) ? '¿Está bien esta subasta?' : '¿Está bien esta solución?'), ayudaSubasta: null, enviadaDiego: Date.now(), enviadaPor: yo, ciegasDiego: ciegas, vistoDiego: {}});
-        if (ok) avisar('Pasó a Diego. Tu pareja va a poner la suya sin ver la tuya.');
+        if (ok) avisarWA('Pasó a Diego.', f);
       });
       const enviar = boton('Enviar a mi pareja', 'ok', async () => {
         if (!esDeSubasta(f)) {
@@ -1324,6 +1328,19 @@
   }
   function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.pregVoces = null; estado.pregCiegas = null; estado.dgcVoces = null; estado.dgcTexto = ''; estado.dgcDe = null; estado.revTexto = ''; estado.revVoces = null; estado.notaProp = ''; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
+  // WhatsApp: abre el chat con el mensaje ya escrito; uno elige a Diego y aprieta enviar
+  const URL_CUADERNO = 'https://nicompleto.github.io/cuaderno/';
+  const linkWA = (texto) => 'https://wa.me/?text=' + encodeURIComponent(texto);
+  const textoWAMano = (f, revision) => `Hola Diego! ${revision ? 'Te devolvimos para revisar' : 'Te mandamos'} la mano ${f.mano} de ${f.torneo} (${fecha(f.fecha)}) en el cuaderno:\n${URL_CUADERNO}`;
+  function avisarWA(t, f, revision) {
+    const a = $('#aviso'); a.textContent = '';
+    const wa = el('a', 'wa-aviso', 'Avisarle por WhatsApp'); wa.href = linkWA(textoWAMano(f, revision)); wa.target = '_blank'; wa.rel = 'noopener';
+    const x = el('button', 'wa-cerrar', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Cerrar');
+    x.addEventListener('click', () => a.classList.remove('ver'));
+    wa.addEventListener('click', () => setTimeout(() => a.classList.remove('ver'), 300));
+    a.append(el('span', '', t + ' '), wa, x); a.classList.add('ver');
+    clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 15000);
+  }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
   const GRUPOS = ['Competencia', 'Doblos', 'Carteo', 'Convenciones'];
@@ -1444,7 +1461,7 @@
   function botonAuxilio() {
     const caja = el('div', 'auxilio');
     const pend = F.filter((f) => etapaDiego(f) === 'pendientes');
-    const b = el('button', 'boton diego', '✉ Pedir auxilio a Diego'); b.type = 'button';
+    const b = el('button', 'boton sec', '✉ Pedir auxilio a Diego'); b.type = 'button';
     const otra = el('button', 'enlace borrar-com', 'Usar otra app de correo'); otra.type = 'button';
     const armar = () => {
       const n = pend.length;
@@ -1463,7 +1480,10 @@
     };
     b.disabled = !pend.length;
     b.addEventListener('click', () => abrir2(true)); otra.addEventListener('click', () => abrir2(false));
-    caja.append(b, el('span', 'sub', pend.length ? `${pend.length} ${pend.length === 1 ? 'mano espera' : 'manos esperan'} su respuesta` : 'No hay manos esperando a Diego'), otra);
+    const wa = el('a', 'boton wa', 'Avisarle por WhatsApp'); wa.target = '_blank'; wa.rel = 'noopener';
+    if (pend.length) { const n = pend.length; wa.href = linkWA(`Hola Diego! Te ${n === 1 ? 'dejamos una mano' : 'dejamos ' + n + ' manos'} para revisar en el cuaderno:\n${pend.map((f) => `- Mano ${f.mano}, ${f.torneo}`).join('\n')}\n${URL_CUADERNO}`); } else wa.setAttribute('aria-disabled', 'true');
+    b.textContent = '✉ Correo';
+    caja.append(wa, b, el('span', 'sub', pend.length ? `${pend.length} ${pend.length === 1 ? 'mano espera' : 'manos esperan'} su respuesta` : 'No hay manos esperando a Diego'), otra);
     otra.hidden = !pend.length;
     return caja;
   }
@@ -1592,7 +1612,7 @@
         if (!subastaValida(estado.revVoces)) { avisar('La subasta tiene voces en rojo: arréglala o quítala.'); return; }
         env.disabled = true;
         const ok = await guardar(f, {revisiones: [...(f.revisiones || []), {por: yo, ts: Date.now(), texto: area.value.trim(), ...(estado.revVoces ? {subasta: estado.revVoces.slice()} : {})}], vistoDiego: {}});
-        if (ok) { estado.pidiendoRevision = null; estado.revTexto = ''; estado.revVoces = null; avisar('Volvió a pendientes de Diego.'); pintar(); abrir(f.id, true); } else env.disabled = false;
+        if (ok) { estado.pidiendoRevision = null; estado.revTexto = ''; estado.revVoces = null; pintar(); abrir(f.id, true); avisarWA('Volvió a pendientes de Diego.', f, true); } else env.disabled = false;
       });
       const a2 = el('div', 'acciones'); a2.append(env, can);
       conf.append(area, subastaOpcional(f, 'revVoces'), a2);
