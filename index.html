@@ -564,13 +564,14 @@
       f.notaPor = e.notaPor || null; f.notaTs = e.notaTs || null;
       f.vistoDiego = e.vistoDiego || {}; f.diegoResuelta = !!e.diegoResuelta;
       f.subastaCorrecta = e.subastaCorrecta || null; f.subastaPor = e.subastaPor || null;
+      f.solucion = e.solucion || null; f.solucionPor = e.solucionPor || null;
       f.revisiones = e.revisiones || []; f.enviadaDiego = e.enviadaDiego || (e.estado === 'ayuda' ? e.ts : null) || null;
     });
   }
   const errorFirebase = (err) => (err && err.code === 'permission-denied' ? 'Esta cuenta no tiene permiso para guardar en el cuaderno.' : 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.');
   const colas = {};
   function guardar(f, cambios) {
-    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
+    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, solucion: f.solucion || null, solucionPor: f.solucionPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
     EST[f.id] = cuerpo; aplicar();
     if (modo === 'demo') { try { localStorage.setItem('cuaderno-local', JSON.stringify(EST)); } catch (e) { /* sin almacenamiento */ } return Promise.resolve(true); }
     // una escritura a la vez por mano
@@ -835,6 +836,8 @@
     const d = el('div', 'nom-jug'); d.append(el('span', 'quien', nos[lado]), el('span', 'asiento', NOM[lado]));
     return d;
   }
+  // los errores de subasta (y los malentendidos) se resuelven con una subasta; el resto, con una solución escrita
+  const esDeSubasta = (f) => f.tipo === 'Subasta' || f.tipo === 'Malentendido';
   function mesa(f) {
     const m = el('div', 'mesa');
     const nos = nosDe(f);
@@ -871,7 +874,24 @@
     const res = f.resultado ? el('div', 'guardado') : null; if (res) res.appendChild(palos(f.resultado));
     bloque('La subasta', f.subasta ? subastaCompacta(f.dador, f.subasta) : el('div', 'pendiente', 'Pendiente: Nico la agrega.'), ...(res ? [res] : []));
     // subasta correcta: la arma quien propone marcarla como solucionada y la confirma el otro
-    if (estado.proponiendo === f.id) {
+    const porQuien = (id) => (nombre(id) === 'Tú' ? 'ti' : nombre(id));
+    if (estado.proponiendo === f.id && !esDeSubasta(f)) {
+      const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
+      const area = el('textarea', 'nota'); area.id = 'solucion-' + f.id; area.value = estado.solTexto || ''; area.placeholder = 'Qué había que hacer: la línea de juego, la defensa o la salida correcta.';
+      area.addEventListener('input', () => { estado.solTexto = area.value; });
+      caja.append(el('div', 'sub', 'Tu pareja la va a ver antes de confirmar.'), area);
+      bloque('Solución', caja);
+      setTimeout(() => area.focus(), 60);
+    } else if (f.propuesta && f.propuesta.accion === 'solucionada' && f.propuesta.solucion) {
+      const caja = el('div', 'dg-resp propuesta-subasta'); const t = el('div', 'concl-txt'); t.textContent = f.propuesta.solucion;
+      caja.append(t, el('div', 'guardado', `Propuesta por ${porQuien(f.propuesta.por)}`));
+      bloque('Solución (por confirmar)', caja);
+    } else if (f.solucion) {
+      const caja = el('div'); const t = el('div', 'concl-txt'); t.textContent = f.solucion; caja.appendChild(t);
+      if (f.solucionPor) caja.appendChild(el('div', 'guardado', `Propuesta por ${porQuien(f.solucionPor)} y confirmada por los dos`));
+      bloque('Solución', caja);
+    }
+    if (estado.proponiendo === f.id && esDeSubasta(f)) {
       const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
       caja.append(el('div', 'sub', 'Toca una voz para cambiarla, o el + para agregar. Tu pareja la va a ver antes de confirmar.'), armador(f.dador, estado.armado));
       bloque('Subasta correcta', caja);
@@ -886,7 +906,7 @@
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
     bloque('Descripción', conclusion(f));
     if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
-    if (f.estado === 'solucionada') {
+    if (f.estado === 'solucionada' && f.practica.length) { // la práctica está en pausa: solo se muestra si ya hay preguntas
       const ps = el('div', 'preguntas');
       if (!f.practica.length) ps.appendChild(el('div', 'pendiente', 'Pendiente: Nico agrega la respuesta correcta para practicar esta mano.'));
       f.practica.forEach((p) => { const r = el('div', 'preg'); const fi = SISTEMA.find((x) => x.id === p.tema); r.append(el('span', '', `${p.tipo === 'salida' ? 'Salida' : 'Subasta'} desde ${NOM[p.asiento]}${fi ? ' · ' + fi.titulo : ''}`)); const a = el('span'); a.append('Respuesta: '); a.appendChild(palos(p.respuesta)); r.appendChild(a); ps.appendChild(r); });
@@ -1059,7 +1079,7 @@
       const acc = el('div', 'acciones');
       if (mia) acc.appendChild(boton('Retirar propuesta', 'sec', () => guardar(f, {propuesta: null})));
       else {
-        acc.appendChild(boton('Confirmar', pr.accion === 'ayuda' ? 'diego' : 'ok', () => guardar(f, pr.accion === 'solucionada' && pr.subasta ? {estado: pr.accion, propuesta: null, subastaCorrecta: pr.subasta, subastaPor: pr.por} : {estado: pr.accion, propuesta: null}).then((ok) => ok && avisar(pr.accion === 'ayuda' ? 'Pasó a la carpeta de Diego.' : 'Quedó como solucionada.'))));
+        acc.appendChild(boton('Confirmar', pr.accion === 'ayuda' ? 'diego' : 'ok', () => guardar(f, pr.accion === 'solucionada' && pr.subasta ? {estado: pr.accion, propuesta: null, subastaCorrecta: pr.subasta, subastaPor: pr.por} : pr.accion === 'solucionada' && pr.solucion ? {estado: pr.accion, propuesta: null, solucion: pr.solucion, solucionPor: pr.por} : {estado: pr.accion, propuesta: null}).then((ok) => ok && avisar(pr.accion === 'ayuda' ? 'Pasó a la carpeta de Diego.' : 'Quedó como solucionada.'))));
         acc.appendChild(boton('No, dejarla como está', 'sec', () => guardar(f, {propuesta: null})));
       }
       if (modo === 'demo') caja.append(t, el('div', 'sub', 'Vista local: aquí puedes confirmarlo tú mismo para probar.'), acc); else caja.append(t, acc);
@@ -1070,17 +1090,24 @@
     const proponer = (accion, extra) => guardar(f, {propuesta: {accion, por: yo, ts: Date.now(), ...(extra || {})}}).then((ok) => ok && avisar('Listo. Tu pareja tiene que confirmarlo.'));
     if (estado.proponiendo === f.id) {
       const enviar = boton('Proponer como solucionada', 'ok', async () => {
+        if (!esDeSubasta(f)) {
+          const txt = (estado.solTexto || '').trim();
+          if (!txt) { avisar('Escribe primero la solución.'); return; }
+          estado.proponiendo = null; estado.solTexto = '';
+          await proponer('solucionada', {solucion: txt});
+          return;
+        }
         if (!estado.armado.length) { avisar('Arma primero la subasta correcta.'); return; }
         if (malasDe(estado.armado).size) { avisar('Hay voces en rojo que no son válidas.'); return; }
         const voces = estado.armado.slice(); estado.proponiendo = null; estado.armado = [];
         await proponer('solucionada', {subasta: voces});
       });
-      const cancelar = boton('Cancelar', 'sec', () => { estado.proponiendo = null; estado.armado = []; });
+      const cancelar = boton('Cancelar', 'sec', () => { estado.proponiendo = null; estado.armado = []; estado.solTexto = ''; });
       acc.append(enviar, cancelar);
       p.append(acc);
       return;
     }
-    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
+    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.solTexto = f.solucion || ''; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
     if (f.estado !== 'ayuda') acc.appendChild(boton('Mandar a Diego', 'diego', () => guardar(f, {estado: 'ayuda', propuesta: null, enviadaDiego: Date.now()}).then((ok) => ok && avisar('Pasó a Diego.'))));
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Para marcarla como solucionada, confirman los dos.'));
