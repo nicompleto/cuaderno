@@ -1443,7 +1443,7 @@
   function bloqueDiego(f) {
     const caja = el('div', 'dg');
     const rs = respuestasDe(f); const etapa = etapaDiego(f);
-    const primera = f.ayuda || f.ayudaSubasta || f.estado === 'ayuda' ? [{quien: 'pareja', texto: f.ayuda, subasta: f.ayudaSubasta, ts: f.enviadaDiego || 0, inicial: true}] : [];
+    const primera = f.ayuda || f.ayudaSubasta || f.estado === 'ayuda' ? [{quien: 'pareja', texto: f.ayuda || f.nota, subasta: f.ayudaSubasta, ts: f.enviadaDiego || 0, inicial: true}] : [];
     const hilo = [...primera, ...rs.map((x, i) => ({...x, quien: 'diego', i})), ...(f.revisiones || []).map((x) => ({...x, quien: 'pareja'}))].sort((a, b) => (a.ts || 0) - (b.ts || 0));
     hilo.forEach((x) => {
       if (x.quien === 'pareja') {
