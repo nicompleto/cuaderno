@@ -1253,7 +1253,7 @@
       return guardar(f, {propuesta: {accion, por: yo, ts: v.ts, ...(extra || {}), versiones: [...antes, v], ciega: null}}).then((ok) => ok && avisar('Listo. Tu pareja va a responder sin ver la tuya.'));
     };
     if (estado.proponiendo === f.id) {
-      const enviar = boton('Proponer como solucionada', 'ok', async () => {
+      const enviar = boton('Enviar a mi pareja', 'ok', async () => {
         if (!esDeSubasta(f)) {
           const txt = (estado.solTexto || '').trim();
           if (!txt) { avisar('Escribe primero la solución.'); return; }
@@ -1271,10 +1271,10 @@
       p.append(acc);
       return;
     }
-    if (f.estado !== 'solucionada') acc.appendChild(boton('Marcar solucionada', 'ok', () => { estado.proponiendo = f.id; estado.solTexto = f.solucion || f.nota || ''; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
+    if (f.estado !== 'solucionada') acc.appendChild(boton('Proponer solución', 'ok', () => { estado.proponiendo = f.id; estado.solTexto = f.solucion || f.nota || ''; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
     if (f.estado !== 'ayuda') acc.appendChild(mandarDiego());
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
-    p.append(acc, el('div', 'sub', 'Para marcarla como solucionada, los dos tienen que llegar a la misma respuesta.'));
+    p.append(acc, el('div', 'sub', 'Propones una solución, tu pareja pone la suya sin verla, y la mano queda solucionada cuando los dos están de acuerdo.'));
   }
   function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
