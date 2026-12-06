@@ -203,7 +203,8 @@
   .acu-texto { font-size: 13px; color: var(--apagado); border-left: 3px solid var(--aviso); padding-left: 8px; }
   /* cada subasta o texto lleva el color de quien lo hizo: Belén morado, Nico azul */
   .de-jug { border: 2px solid var(--jug, var(--linea)); background: color-mix(in srgb, var(--jug, var(--acento)) 9%, var(--panel)); border-radius: 12px; padding: 10px 12px; }
-  .de-jug .acu-texto { border-left-color: var(--jug, var(--aviso)); color: var(--tinta); }
+  .de-jug .acu-texto { border-left: 3px solid var(--jug, var(--aviso)); color: var(--tinta); background: var(--panel); padding: 8px 10px; border-radius: 0 8px 8px 0; font-size: 14px; line-height: 1.45; }
+  .de-jug .acu-texto::before { content: "💬 "; }
   .de-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--apagado); }
   .de-cab .quien { background: var(--jug, var(--acento)); color: #fff; font-weight: 700; font-size: 13px; padding: 2px 10px; border-radius: 999px; }
   .de-cab .ojo { color: var(--jug, var(--acento)); }
@@ -929,6 +930,12 @@
         caja.append(el('div', 'sub', 'Tu pareja va a responder sin verla.'), area);
         setTimeout(() => area.focus(), 60);
       }
+      if (estado.contra !== f.id) {
+        const nota = el('textarea', 'nota nota-prop'); nota.id = 'notaprop-' + f.id; nota.rows = 2; nota.value = estado.notaProp || '';
+        nota.placeholder = 'Ej.: no estoy seguro, quizás hay que preguntarle a Diego.';
+        nota.addEventListener('input', () => { estado.notaProp = nota.value; });
+        caja.append(el('div', 'sub', 'Nota para tu pareja (opcional). La ve junto a tu propuesta.'), nota);
+      }
       bloque(esDeSubasta(f) ? 'Subasta correcta' : 'Solución', caja);
     } else if (prSol) {
       bloque(esDeSubasta(f) ? 'Subasta correcta' : 'Solución', bloqueAcuerdo(f));
@@ -1246,8 +1253,8 @@
       return;
     }
     const proponer = (accion, extra) => {
-      const texto = estado.contra === f.id ? (estado.contraTexto || '').trim() : '';
-      estado.contra = null; estado.contraTexto = '';
+      const texto = (estado.contra === f.id ? estado.contraTexto || '' : estado.notaProp || '').trim();
+      estado.contra = null; estado.contraTexto = ''; estado.notaProp = '';
       const v = {por: yo, ts: Date.now(), subasta: (extra || {}).subasta || null, solucion: (extra || {}).solucion || null, ...(texto ? {texto} : {})};
       const antes = f.propuesta && f.propuesta.accion === 'solucionada' ? versionesDe(f.propuesta) : [];
       return guardar(f, {propuesta: {accion, por: yo, ts: v.ts, ...(extra || {}), versiones: [...antes, v], ciega: null}}).then((ok) => ok && avisar('Listo. Tu pareja va a responder sin ver la tuya.'));
@@ -1266,7 +1273,7 @@
         const voces = estado.armado.slice(); estado.proponiendo = null; estado.armado = [];
         await proponer('solucionada', {subasta: voces});
       });
-      const cancelar = boton('Cancelar', 'sec', () => { estado.proponiendo = null; estado.armado = []; estado.solTexto = ''; });
+      const cancelar = boton('Cancelar', 'sec', () => { estado.proponiendo = null; estado.armado = []; estado.solTexto = ''; estado.notaProp = ''; });
       acc.append(enviar, cancelar);
       p.append(acc);
       return;
@@ -1276,7 +1283,7 @@
     if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Propones una solución, tu pareja pone la suya sin verla, y la mano queda solucionada cuando los dos están de acuerdo.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.notaProp = ''; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
