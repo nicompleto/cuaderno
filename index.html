@@ -197,6 +197,7 @@
   .acu-comp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
   .acu-tarjeta { border: 1px solid var(--linea); border-radius: 10px; padding: 10px; display: grid; gap: 6px; align-content: start; min-width: 0; }
   .acu-decide { display: grid; gap: 6px; margin-top: 4px; }
+  .sub-opc { display: grid; gap: 8px; justify-items: start; margin-top: 6px; } .sub-opc .armador { justify-self: stretch; }
   .acu-decide .boton { width: 100%; white-space: normal; }
   .acu-tarjeta h4 { margin: 0; font-size: 12px; color: var(--tenue); font-weight: 600; }
   .acu-tarjeta .bbo-sub { max-width: none; }
@@ -579,6 +580,7 @@
       f.estado = e.estado || f.base.estado;
       f.nota = typeof e.nota === 'string' ? e.nota : f.base.nota;
       f.ayuda = typeof e.ayuda === 'string' ? e.ayuda : f.base.ayuda;
+      f.ayudaSubasta = e.ayudaSubasta || null;
       f.propuesta = e.propuesta || null;
       f.notaPor = e.notaPor || null; f.notaTs = e.notaTs || null;
       f.vistoDiego = e.vistoDiego || {}; f.diegoResuelta = !!e.diegoResuelta;
@@ -590,7 +592,7 @@
   const errorFirebase = (err) => (err && err.code === 'permission-denied' ? 'Esta cuenta no tiene permiso para guardar en el cuaderno.' : 'No se pudo guardar. Revisa la conexión e inténtalo de nuevo.');
   const colas = {};
   function guardar(f, cambios) {
-    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, solucion: f.solucion || null, solucionPor: f.solucionPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
+    const cuerpo = {estado: f.estado, nota: f.nota, ayuda: f.ayuda, ayudaSubasta: f.ayudaSubasta || null, propuesta: f.propuesta, notaPor: f.notaPor, notaTs: f.notaTs, vistoDiego: f.vistoDiego || {}, diegoResuelta: !!f.diegoResuelta, subastaCorrecta: f.subastaCorrecta || null, subastaPor: f.subastaPor || null, solucion: f.solucion || null, solucionPor: f.solucionPor || null, revisiones: f.revisiones || [], enviadaDiego: f.enviadaDiego || null, ...cambios, ts: Date.now()};
     EST[f.id] = cuerpo; aplicar();
     if (modo === 'demo') { try { localStorage.setItem('cuaderno-local', JSON.stringify(EST)); } catch (e) { /* sin almacenamiento */ } return Promise.resolve(true); }
     // una escritura a la vez por mano
@@ -910,7 +912,7 @@
       const caja = el('div', 'dg-form');
       const area = el('textarea', 'nota diego'); area.id = 'pregunta-' + f.id; area.value = estado.pregTexto || ''; area.placeholder = 'Qué pasó y qué le quieren preguntar.';
       area.addEventListener('input', () => { estado.pregTexto = area.value; });
-      caja.append(el('div', 'sub', 'Diego lo va a ver junto con la mano.'), area);
+      caja.append(el('div', 'sub', 'Diego lo va a ver junto con la mano.'), area, subastaOpcional(f, 'pregVoces'));
       bloque('Pregunta para Diego', caja);
     }
     const prSol = f.propuesta && f.propuesta.accion === 'solucionada';
@@ -1174,7 +1176,7 @@
     if (ROL === 'diego') return;
     const boton = (txt, cls, fn) => { const b = el('button', 'boton ' + cls, txt); b.type = 'button'; b.addEventListener('click', async () => { b.disabled = true; await fn(); pintar(); abrir(f.id, true); }); return b; };
     const pr = f.propuesta;
-    const mandarDiego = () => boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); });
+    const mandarDiego = () => boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; estado.pregVoces = f.ayudaSubasta ? f.ayudaSubasta.slice() : null; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); });
     if (pr && pr.accion === 'solucionada' && estado.preguntando !== f.id && estado.proponiendo !== f.id) {
       const acc = el('div', 'acciones'); const actual = actualDe(pr);
       const resolver = (v) => guardar(f, v.subasta ? {estado: 'solucionada', propuesta: null, subastaCorrecta: v.subasta, subastaPor: v.por} : {estado: 'solucionada', propuesta: null, solucion: v.solucion, solucionPor: v.por})
@@ -1218,7 +1220,7 @@
           avisar('Se la mandaste para que la revise.');
         }),
         boton('Proponer una nueva', 'sec', () => { estado.proponiendo = f.id; estado.armado = (mia.subasta || actual.subasta || f.subasta || []).slice(); estado.solTexto = mia.solucion || ''; }),
-        boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = (estado.contraTexto || '').trim() || f.ayuda || f.nota || ''; estado.contra = null; estado.contraTexto = ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); }),
+        boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = (estado.contraTexto || '').trim() || f.ayuda || f.nota || ''; estado.pregVoces = null; estado.contra = null; estado.contraTexto = ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); }),
         boton('Cancelar', 'sec', () => { estado.contra = null; estado.contraTexto = ''; }));
         p.appendChild(acc); return;
       }
@@ -1241,14 +1243,17 @@
     }
     const acc = el('div', 'acciones');
     if (estado.preguntando === f.id) {
-      const enviar = boton('Mandar a Diego', 'diego', async () => {
+      const yaEnDiego = f.estado === 'ayuda';
+      const enviar = boton(yaEnDiego ? 'Guardar la pregunta' : 'Mandar a Diego', 'diego', async () => {
         const txt = (estado.pregTexto || '').trim();
         if (!txt) { avisar('Escribe primero qué le quieren preguntar.'); return; }
-        estado.preguntando = null; estado.pregTexto = '';
-        const ok = await guardar(f, {estado: 'ayuda', propuesta: null, ayuda: txt, enviadaDiego: f.estado === 'ayuda' && f.enviadaDiego ? f.enviadaDiego : Date.now()});
-        if (ok) avisar('Pasó a Diego.');
+        if (!subastaValida(estado.pregVoces)) { avisar('La subasta tiene voces en rojo: arréglala o quítala.'); return; }
+        const sub = estado.pregVoces ? estado.pregVoces.slice() : null;
+        estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null;
+        const ok = await guardar(f, {estado: 'ayuda', propuesta: null, ayuda: txt, ayudaSubasta: sub, enviadaDiego: yaEnDiego && f.enviadaDiego ? f.enviadaDiego : Date.now()});
+        if (ok) avisar(yaEnDiego ? 'Pregunta guardada.' : 'Pasó a Diego. Ya no vuelve atrás: se resuelve con su respuesta.');
       });
-      const cancelar = boton('Cancelar', 'sec', () => { estado.preguntando = null; estado.pregTexto = ''; });
+      const cancelar = boton('Cancelar', 'sec', () => { estado.preguntando = null; estado.pregTexto = ''; estado.pregVoces = null; });
       acc.append(enviar, cancelar); p.append(acc);
       return;
     }
@@ -1278,12 +1283,13 @@
       p.append(acc);
       return;
     }
+    if (f.estado === 'ayuda') return; // ya está con Diego: se resuelve con su respuesta
     if (f.estado !== 'solucionada') acc.appendChild(boton('Proponer solución', 'ok', () => { estado.proponiendo = f.id; estado.solTexto = f.solucion || f.nota || ''; estado.armado = (f.subastaCorrecta || f.subasta || []).slice(); setTimeout(() => { const a = $('#armar-subasta'); if (a) a.scrollIntoView({block: 'center'}); }, 50); }));
     if (f.estado !== 'ayuda') acc.appendChild(mandarDiego());
-    if (f.estado !== 'pendiente') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
+    if (f.estado === 'solucionada') acc.appendChild(boton('Volver a por revisar', 'sec', () => guardar(f, {estado: 'pendiente'}).then((ok) => ok && avisar('Volvió a por revisar.'))));
     p.append(acc, el('div', 'sub', 'Propones una solución, tu pareja pone la suya sin verla, y la mano queda solucionada cuando los dos están de acuerdo.'));
   }
-  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.notaProp = ''; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
+  function cerrar() { const d = $('#detalle'); d.classList.remove('abierto'); d.setAttribute('aria-hidden', 'true'); estado.abierta = null; estado.ficha = null; estado.diegoEditando = null; estado.proponiendo = null; estado.armado = []; estado.dgVoces = null; estado.pidiendoRevision = null; estado.editandoCom = null; estado.preguntando = null; estado.pregVoces = null; estado.revTexto = ''; estado.revVoces = null; estado.notaProp = ''; estado.contra = null; estado.ciegaVoces = null; estado.ciegaDe = null; document.querySelectorAll('.fila').forEach((x) => x.setAttribute('aria-selected', 'false')); }
   function avisar(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('ver'); clearTimeout(avisar.t); avisar.t = setTimeout(() => a.classList.remove('ver'), 2600); }
 
   // ---------------- sistema: resumen acotado; cada ficha se abre en el panel lateral ----------------
@@ -1437,13 +1443,14 @@
   function bloqueDiego(f) {
     const caja = el('div', 'dg');
     const rs = respuestasDe(f); const etapa = etapaDiego(f);
-    const primera = f.ayuda ? [{quien: 'pareja', texto: f.ayuda, ts: f.enviadaDiego || 0, inicial: true}] : [];
+    const primera = f.ayuda || f.ayudaSubasta || f.estado === 'ayuda' ? [{quien: 'pareja', texto: f.ayuda, subasta: f.ayudaSubasta, ts: f.enviadaDiego || 0, inicial: true}] : [];
     const hilo = [...primera, ...rs.map((x, i) => ({...x, quien: 'diego', i})), ...(f.revisiones || []).map((x) => ({...x, quien: 'pareja'}))].sort((a, b) => (a.ts || 0) - (b.ts || 0));
     hilo.forEach((x) => {
       if (x.quien === 'pareja') {
         const m = el('div', 'dg-pedido'); const quien = nombre(x.por);
         m.append(el('div', 'guardado', x.inicial ? `Pregunta${x.ts ? ' · ' + hace(x.ts) : ''}` : `${quien === 'Tú' ? 'Pediste' : quien + ' pidió'} revisar · ${hace(x.ts)}`));
-        if (x.texto) { const t = el('div'); t.appendChild(palos(x.texto)); m.appendChild(t); }
+        if (x.texto) { const t = el('div'); t.appendChild(palos(x.texto)); m.appendChild(t); } else if (x.inicial) m.appendChild(el('div', 'sub', 'Todavía sin pregunta escrita.'));
+        if (x.subasta && x.subasta.length) m.appendChild(subastaCompacta(f.dador, x.subasta));
         caja.appendChild(m); return;
       }
       const ultima = x.i === rs.length - 1;
@@ -1463,7 +1470,7 @@
     if (!rs.length) {
       caja.appendChild(el('div', 'pendiente', 'Diego todavía no responde.'));
       // manos que se mandaron sin pregunta: se puede escribir ahora
-      if (!f.ayuda && estado.preguntando !== f.id) { const bq = el('button', 'boton sec', 'Escribir la pregunta para Diego'); bq.type = 'button'; bq.addEventListener('click', () => { estado.preguntando = f.id; estado.pregTexto = f.nota || ''; abrir(f.id, true); }); caja.appendChild(bq); }
+      if (estado.preguntando !== f.id) { const bq = el('button', 'boton sec', 'Editar la pregunta'); bq.type = 'button'; bq.addEventListener('click', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; estado.pregVoces = f.ayudaSubasta ? f.ayudaSubasta.slice() : null; abrir(f.id, true); }); caja.appendChild(bq); }
       return caja;
     }
     if (etapa === 'pendientes') { caja.appendChild(el('div', 'pendiente', 'Le pidieron revisar: esperando su nueva respuesta.')); return caja; }
@@ -1491,19 +1498,21 @@
     acc.appendChild(rev);
     conf.appendChild(acc);
     if (estado.pidiendoRevision === f.id) {
-      const area = el('textarea', 'nota'); area.id = 'revision-' + f.id; area.placeholder = 'Qué no les quedó claro o qué quieren que revise.';
+      const area = el('textarea', 'nota'); area.id = 'revision-' + f.id; area.placeholder = 'Qué no les quedó claro o qué quieren que revise.'; area.value = estado.revTexto || '';
+      area.addEventListener('input', () => { estado.revTexto = area.value; });
       const env = el('button', 'boton diego', 'Devolvérsela a Diego'); env.type = 'button';
       const can = el('button', 'boton sec', 'Cancelar'); can.type = 'button';
-      can.addEventListener('click', () => { estado.pidiendoRevision = null; abrir(f.id, true); });
+      can.addEventListener('click', () => { estado.pidiendoRevision = null; estado.revTexto = ''; estado.revVoces = null; abrir(f.id, true); });
       env.addEventListener('click', async () => {
         if (!area.value.trim()) { avisar('Escríbele qué quieren que revise.'); return; }
+        if (!subastaValida(estado.revVoces)) { avisar('La subasta tiene voces en rojo: arréglala o quítala.'); return; }
         env.disabled = true;
-        const ok = await guardar(f, {revisiones: [...(f.revisiones || []), {por: yo, ts: Date.now(), texto: area.value.trim()}], vistoDiego: {}});
-        if (ok) { estado.pidiendoRevision = null; avisar('Volvió a pendientes de Diego.'); pintar(); abrir(f.id, true); } else env.disabled = false;
+        const ok = await guardar(f, {revisiones: [...(f.revisiones || []), {por: yo, ts: Date.now(), texto: area.value.trim(), ...(estado.revVoces ? {subasta: estado.revVoces.slice()} : {})}], vistoDiego: {}});
+        if (ok) { estado.pidiendoRevision = null; estado.revTexto = ''; estado.revVoces = null; avisar('Volvió a pendientes de Diego.'); pintar(); abrir(f.id, true); } else env.disabled = false;
       });
       const a2 = el('div', 'acciones'); a2.append(env, can);
-      conf.append(area, a2);
-      setTimeout(() => area.focus(), 30);
+      conf.append(area, subastaOpcional(f, 'revVoces'), a2);
+      if (!estado.revTexto) setTimeout(() => area.focus(), 30);
     }
     caja.appendChild(conf);
     return caja;
@@ -1545,6 +1554,15 @@
     return m;
   }
   // editor: se toca una casilla y se cambia con la caja de subasta; el resto queda igual. 'voces' se modifica en el lugar.
+  // subasta opcional que se le manda a Diego junto al texto (estado[clave] = null si no hay)
+  function subastaOpcional(f, clave) {
+    const caja = el('div', 'sub-opc');
+    const b = (txt, fn) => { const x = el('button', 'boton sec', txt); x.type = 'button'; x.addEventListener('click', () => { fn(); abrir(f.id, true); }); return x; };
+    if (!estado[clave]) { caja.appendChild(b('＋ Agregar una subasta (opcional)', () => { estado[clave] = (f.subasta || []).slice(); })); return caja; }
+    caja.append(el('div', 'sub', 'Subasta para Diego: toca una voz para cambiarla.'), armador(f.dador, estado[clave]), b('Quitar la subasta', () => { estado[clave] = null; }));
+    return caja;
+  }
+  const subastaValida = (v) => !v || (v.length && !malasDe(v).size);
   function armador(dador, voces) {
     let sel = voces.length;
     const caja = el('div', 'armador'); const izq = el('div', 'arm-izq'); const der = el('div', 'arm-der');
