@@ -695,7 +695,7 @@
     document.querySelectorAll('[data-cuenta]').forEach((c) => {
       const k = c.dataset.cuenta;
       // en Diego, el número es lo que le toca a quien mira: a Diego, responder; a ustedes, ver lo que respondió
-      const n = k === 'confirmar' ? (ROL === 'diego' ? 0 : F.filter((f) => f.propuesta && f.propuesta.por !== yo).length) : k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo])).length : F.filter((f) => f.estado === k).length;
+      const n = k === 'confirmar' ? (ROL === 'diego' ? 0 : F.filter((f) => f.propuesta && f.propuesta.por !== yo).length) : k === 'diego' ? F.filter((f) => (ROL === 'diego' ? etapaDiego(f) === 'pendientes' : etapaDiego(f) === 'respondidas' && !(f.vistoDiego || {})[yo] && !debeCiegaDiego(f))).length : F.filter((f) => estadoVisto(f) === k).length;
       c.textContent = n || ''; c.hidden = !n;
     });
   }
@@ -727,7 +727,7 @@
     $('#sub-vista').textContent = `${F.length} errores anotados en ${TORNEOS.length} ${TORNEOS.length === 1 ? 'sesión' : 'sesiones'}`;
     const t = el('div', 'tarjetas');
     [['pendiente', 'Errores por revisar', 'pendiente'], ['solucionada', 'Errores solucionados', 'pendiente'], ['ayuda', 'Esperando a Diego', 'diego']].forEach(([k, lbl, destino]) => {
-      const c = el('button', 'tarjeta'); c.type = 'button'; c.append(el('span', 'lbl', lbl), el('span', 'grande', String(F.filter((f) => f.estado === k).length)));
+      const c = el('button', 'tarjeta'); c.type = 'button'; c.append(el('span', 'lbl', lbl), el('span', 'grande', String(F.filter((f) => estadoVisto(f) === k).length)));
       c.addEventListener('click', () => ir(destino)); t.appendChild(c);
     });
     v.appendChild(t);
@@ -798,17 +798,17 @@
     // cada torneo es una carpeta; adentro, los errores separados por tipo.
     // En Errores salen todos los torneos: rojo si queda algo por revisar, morado si espera a Diego, verde si está todo resuelto.
     const enErrores = estado.vista === 'pendiente';
-    const fs = enErrores ? F : F.filter((f) => f.estado === estado.vista);
+    const fs = enErrores ? F : F.filter((f) => estadoVisto(f) === estado.vista);
     $('#titulo-vista').textContent = NOMBRE_EST[estado.vista];
     const torneos = enErrores ? TORNEOS.slice().sort((a, b) => b.fecha.localeCompare(a.fecha)).map(claveT) : [...new Set(fs.map(claveT))];
-    const porRevisar = F.filter((f) => f.estado === 'pendiente').length;
+    const porRevisar = F.filter((f) => estadoVisto(f) === 'pendiente').length;
     $('#sub-vista').textContent = enErrores ? `${porRevisar} por revisar, ${torneos.length} torneos` : `${fs.length} ${fs.length === 1 ? 'mano' : 'manos'} en ${torneos.length} ${torneos.length === 1 ? 'torneo' : 'torneos'}`;
     if (!torneos.length) { const l = el('div', 'lista'); l.appendChild(el('div', 'vacio', estado.vista === 'ayuda' ? 'No hay preguntas para Diego.' : 'Nada por aquí.')); v.appendChild(l); return; }
     const cont = el('div', 'carpetas');
     torneos.forEach((clave) => {
       const [fe, nom] = clave.split('|');
       const delTorneo = fs.filter((f) => claveT(f) === clave);
-      const nP = delTorneo.filter((f) => f.estado === 'pendiente').length, nA = delTorneo.filter((f) => f.estado === 'ayuda').length;
+      const nP = delTorneo.filter((f) => estadoVisto(f) === 'pendiente').length, nA = delTorneo.filter((f) => estadoVisto(f) === 'ayuda').length;
       const nC = delTorneo.filter((f) => f.propuesta).length;
       const color = enErrores && !delTorneo.length ? 'gris' : estado.vista === 'ayuda' ? 'morada' : estado.vista === 'solucionada' ? 'verde' : nC ? 'amarilla' : nP ? 'roja' : nA ? 'morada' : 'verde';
       const c = el('details', 'carpeta ' + color);
@@ -830,12 +830,13 @@
         if (!deTipo.length) return;
         c.appendChild(el('div', 'dia', t));
         deTipo.forEach((f) => {
-          const r = el('button', 'fila' + (f.propuesta ? ' espera' : f.estado === 'pendiente' ? ' revisar' : f.estado === 'ayuda' ? ' con-diego' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
-          r.append(el('span', `estado e-${f.estado}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (resumenMano(f) ? '' : ' vacia'), resumenMano(f) || f.tipo));
+          const ev = estadoVisto(f);
+          const r = el('button', 'fila' + (f.propuesta ? ' espera' : ev === 'pendiente' ? ' revisar' : ev === 'ayuda' ? ' con-diego' : '')); r.type = 'button'; r.dataset.id = f.id; r.setAttribute('aria-selected', String(estado.abierta === f.id));
+          r.append(el('span', `estado e-${ev}`), el('span', 'idm', `Mano ${f.mano}`), el('span', 'tit' + (resumenMano(f) ? '' : ' vacia'), resumenMano(f) || f.tipo));
           const chips = el('span', 'chips');
           if (f.propuesta) chips.appendChild(ROL === 'diego' ? el('span', 'etq conf', 'Por confirmar') : f.propuesta.por === yo && modo !== 'demo' ? el('span', 'etq conf', 'Esperando a tu pareja') : el('span', 'etq conf fuerte', f.propuesta.accion === 'ayuda' ? 'Confirmar: mandar a Diego' : 'Te toca responder'));
-          if (!f.propuesta && f.estado === 'pendiente') chips.appendChild(el('span', 'etq revisar', 'Por revisar'));
-          if (f.estado === 'ayuda') chips.appendChild(debeCiegaDiego(f) ? el('span', 'etq conf fuerte', 'Te toca responder') : el('span', 'etq diego', 'Con Diego'));
+          if (!f.propuesta && ev === 'pendiente') chips.appendChild(el('span', 'etq revisar', 'Por revisar'));
+          if (ev === 'ayuda') chips.appendChild(el('span', 'etq diego', 'Con Diego'));
           if (f.estado === 'solucionada' && f.practica.length) chips.appendChild(el('span', 'etq pr', `${f.practica.length} para practicar`));
           if (chips.childElementCount) r.appendChild(chips);
           r.addEventListener('click', () => abrir(f.id)); c.appendChild(r);
@@ -876,6 +877,7 @@
   const debeCiegaDiego = (f) => ROL !== 'diego' && f.estado === 'ayuda' && !f.diegoResuelta && !!enviadorDe(f) && enviadorDe(f) !== yo && !(f.ciegasDiego || {})[yo];
   const soloRespuesta = (v) => (v.subasta ? {subasta: v.subasta, ts: v.ts || Date.now()} : {solucion: v.solucion || '', ts: v.ts || Date.now()});
   // en la lista no se muestra la solución propuesta: el otro tiene que responder sin verla
+  const estadoVisto = (f) => (debeCiegaDiego(f) ? 'pendiente' : f.estado);
   const resumenMano = (f) => debeCiegaDiego(f) ? '' : (f.estado === 'ayuda' || f.diegoResuelta ? f.ayuda : f.propuesta ? '' : f.solucion) || (f.propuesta ? '' : f.nota) || '';
   function mesa(f) {
     const m = el('div', 'mesa');
@@ -906,7 +908,7 @@
     estado.abierta = id; estado.ficha = null;
     $('#det-id').textContent = `${f.torneo}, ${fecha(f.fecha)}`;
     const c = $('#det-cuerpo'); const scroll = c.scrollTop; c.replaceChildren();
-    const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano} · ${f.tipo}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : f.estado === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
+    const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano} · ${f.tipo}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : estadoVisto(f) === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
     c.appendChild(tt);
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
     if (f.jugadas && f.jugadas.length) bloque('Las cuatro manos y la jugada', visorJugada(f)); else bloque('Las cuatro manos', mesa(f));
@@ -957,7 +959,7 @@
       bloque('Subasta correcta', caja);
     }
     // la nota es un texto único de la mano, que escriben los dos; se guarda sola mientras escriben
-    if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque('Diego', bloqueDiego(f));
+    if (f.estado === 'ayuda' || f.diegoResuelta || (f.propuesta && f.propuesta.accion === 'ayuda')) bloque(debeCiegaDiego(f) ? (esDeSubasta(f) ? 'Subasta correcta' : 'Solución') : 'Diego', bloqueDiego(f));
     if (f.estado === 'solucionada' && f.practica.length) { // la práctica está en pausa: solo se muestra si ya hay preguntas
       const ps = el('div', 'preguntas');
       if (!f.practica.length) ps.appendChild(el('div', 'pendiente', 'Pendiente: Nico agrega la respuesta correcta para practicar esta mano.'));
@@ -1407,7 +1409,7 @@
   function diegoVista(v) {
     $('#titulo-vista').textContent = 'Diego';
     const tab = estado.diegoTab || 'pendientes';
-    const de = (k) => F.filter((f) => etapaDiego(f) === k);
+    const de = (k) => F.filter((f) => etapaDiego(f) === k && !debeCiegaDiego(f));
     $('#sub-vista').textContent = ROL === 'diego' ? 'Manos que te mandaron' : 'Manos que le mandaron a Diego';
     const tabs = el('div', 'tabs');
     ETAPAS.forEach(([k, n]) => { const b = el('button', '', `${n} · ${de(k).length}`); b.type = 'button'; b.setAttribute('aria-pressed', String(k === tab)); b.addEventListener('click', () => { estado.diegoTab = k; pintar(); }); tabs.appendChild(b); });
@@ -1473,7 +1475,7 @@
     const env = enviadorDe(f); const ciegas = f.ciegasDiego || {};
     // a ciegas: primero tu respuesta, después ves la propuesta y lo que diga Diego
     if (debeCiegaDiego(f)) {
-      const aviso = el('div', 'propuesta'); aviso.textContent = `${persona(env) || 'Tu pareja'} la mandó a Diego. Antes de ver lo que propuso${rs.length ? ' y lo que respondió Diego' : ''}, pon tu ${esDeSubasta(f) ? 'subasta' : 'solución'}.`;
+      const aviso = el('div', 'propuesta'); aviso.textContent = `${persona(env) || 'Tu pareja'} ya propuso ${esDeSubasta(f) ? 'una subasta correcta' : 'una solución'}. Antes de verla, pon la tuya.`;
       const mio = cajaDe(yo);
       if (esDeSubasta(f)) {
         if (!estado.dgcVoces || estado.dgcDe !== f.id) { estado.dgcVoces = (f.subasta || []).slice(); estado.dgcDe = f.id; }
