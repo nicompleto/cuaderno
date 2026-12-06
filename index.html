@@ -896,6 +896,11 @@
     const prSol = f.propuesta && f.propuesta.accion === 'solucionada';
     if (estado.proponiendo === f.id) {
       const caja = el('div', 'dg-form'); caja.id = 'armar-subasta';
+      if (estado.contra === f.id) {
+        const area = el('textarea', 'nota'); area.id = 'contra-' + f.id; area.value = estado.contraTexto || ''; area.placeholder = 'Explícale a tu pareja por qué.';
+        area.addEventListener('input', () => { estado.contraTexto = area.value; });
+        caja.append(el('div', 'sub', 'Tu explicación'), area);
+      }
       if (esDeSubasta(f)) {
         caja.append(el('div', 'sub', 'Toca una voz para cambiarla, o el + para agregar. Tu pareja va a responder sin verla.'), armador(f.dador, estado.armado));
       } else {
@@ -1173,13 +1178,14 @@
           estado.contra = null; estado.contraTexto = '';
           await guardar(f, {propuesta: {accion: 'solucionada', por: yo, ts: v.ts, subasta: v.subasta, solucion: v.solucion, versiones: [...versionesDe(pr), v], ciega: null}});
           avisar('Se la mandaste para que la revise.');
-        }), boton('Cancelar', 'sec', () => { estado.contra = null; estado.contraTexto = ''; }));
+        }),
+        boton('Proponer una nueva', 'sec', () => { estado.proponiendo = f.id; estado.armado = (mia.subasta || actual.subasta || f.subasta || []).slice(); estado.solTexto = mia.solucion || ''; }),
+        boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = (estado.contraTexto || '').trim() || f.ayuda || f.nota || ''; estado.contra = null; estado.contraTexto = ''; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); }),
+        boton('Cancelar', 'sec', () => { estado.contra = null; estado.contraTexto = ''; }));
         p.appendChild(acc); return;
       }
-      acc.append(boton(igual(actual, mia) ? 'Sí, es lo mismo' : 'Estoy de acuerdo con la suya', 'ok', () => resolver(actual)),
-        boton('No, es distinto', 'sec', () => { estado.contra = f.id; estado.contraTexto = ''; }),
-        boton('Proponer otra', 'sec', () => { estado.proponiendo = f.id; estado.armado = (mia.subasta || actual.subasta || f.subasta || []).slice(); estado.solTexto = mia.solucion || ''; }),
-        mandarDiego());
+      acc.append(boton('Estoy de acuerdo', 'ok', () => resolver(actual)),
+        boton('No estoy de acuerdo', 'sec', () => { estado.contra = f.id; estado.contraTexto = ''; }));
       p.appendChild(acc); return;
     }
     if (pr && pr.accion !== 'solucionada') {
@@ -1211,7 +1217,9 @@
       return;
     }
     const proponer = (accion, extra) => {
-      const v = {por: yo, ts: Date.now(), subasta: (extra || {}).subasta || null, solucion: (extra || {}).solucion || null};
+      const texto = estado.contra === f.id ? (estado.contraTexto || '').trim() : '';
+      estado.contra = null; estado.contraTexto = '';
+      const v = {por: yo, ts: Date.now(), subasta: (extra || {}).subasta || null, solucion: (extra || {}).solucion || null, ...(texto ? {texto} : {})};
       const antes = f.propuesta && f.propuesta.accion === 'solucionada' ? versionesDe(f.propuesta) : [];
       return guardar(f, {propuesta: {accion, por: yo, ts: v.ts, ...(extra || {}), versiones: [...antes, v], ciega: null}}).then((ok) => ok && avisar('Listo. Tu pareja va a responder sin ver la tuya.'));
     };
