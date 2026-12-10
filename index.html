@@ -156,6 +156,15 @@
   .dg-resp .concl-txt { background: var(--panel); }
   .dg-resp.antigua { opacity: .75; }
   .dg-pedido { border-left: 3px solid var(--aviso); background: var(--aviso-suave); border-radius: 0 10px 10px 0; padding: 8px 12px; display: grid; gap: 4px; }
+  .dg-pie { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .dg-pie .boton { padding: 11px 18px; font-size: 15px; }
+  .dg-pie .dg-sin { color: var(--mal); font-weight: 600; font-size: 14px; }
+  .dg-error { flex: 1 0 100%; background: color-mix(in srgb, var(--mal) 12%, var(--panel)); border: 1px solid var(--mal); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
+  .dg-form textarea.nota { font-size: 16px; }
+  .dlg { border: 1px solid var(--linea); border-radius: 14px; background: var(--panel); color: var(--tinta); padding: 20px; width: min(400px, calc(100vw - 32px)); margin: auto; }
+  .dlg::backdrop { background: rgba(0, 0, 0, .6); }
+  .dlg h2 { font-size: 18px; margin: 0 0 6px; } .dlg p { margin: 0 0 16px; color: var(--apagado); font-size: 14px; }
+  .dlg-acc { display: grid; gap: 8px; } .dlg-acc .boton { padding: 12px; white-space: normal; }
   .dg-form { display: grid; gap: 8px; border: 1px solid var(--linea); border-radius: 10px; padding: 12px; }
   /* carpetas */
   .lista { background: var(--panel); border: 1px solid var(--linea); border-radius: var(--radio); overflow: hidden; }
@@ -527,6 +536,7 @@
   </div>
 </div>
 <div class="aviso" id="aviso" role="status"></div>
+<dialog class="dlg" id="dlg-sin" aria-labelledby="dlg-tit"><h2 id="dlg-tit">No has enviado tu respuesta</h2><p>Si sales ahora, Nico y Belén no la van a ver.</p><div class="dlg-acc"><button class="boton diego" type="button" id="dlg-enviar">Enviar respuesta</button><button class="boton sec" type="button" id="dlg-seguir">Seguir escribiendo</button><button class="boton sec" type="button" id="dlg-salir">Salir y dejarla como borrador</button></div></dialog>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -641,7 +651,7 @@
         else if (err && err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') pantallaEntrar('No se pudo entrar. Inténtalo de nuevo.');
       }
     });
-    const salir = () => auth.signOut();
+    const salir = () => { if (!frenar(() => auth.signOut())) auth.signOut(); };
     $('#entrar-salir').addEventListener('click', salir); $('#salir').addEventListener('click', salir);
     auth.onAuthStateChanged((u) => {
       suscripciones.forEach((fn) => fn()); suscripciones = [];
@@ -912,11 +922,12 @@
     return a;
   }
   function abrir(id, redibujo) {
+    if (!redibujo && estado.abierta !== id && frenar(() => abrir(id))) return;
     const f = F.find((x) => x.id === id); if (!f) return;
     estado.abierta = id; estado.ficha = null;
     $('#det-id').textContent = `${f.torneo}, ${fecha(f.fecha)}`;
     const c = $('#det-cuerpo'); const scroll = c.scrollTop; c.replaceChildren();
-    const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano} · ${f.tipo}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : estadoVisto(f) === 'ayuda' ? 'Esperando a Diego' : 'Por revisar'));
+    const tt = el('div', 'det-titulo'); tt.append(el('h2', '', `Mano ${f.mano} · ${f.tipo}`), el('span', 'sub', f.estado === 'solucionada' ? 'Solucionada' : estadoVisto(f) === 'ayuda' ? (ROL !== 'diego' ? 'Esperando a Diego' : etapaDiego(f) === 'pendientes' ? 'Espera tu respuesta' : 'Ya respondiste') : 'Por revisar'));
     c.appendChild(tt);
     const bloque = (t, ...h) => { const b = el('section', 'bloque'); b.appendChild(el('h3', '', t)); h.forEach((x) => b.appendChild(x)); c.appendChild(b); };
     if (f.jugadas && f.jugadas.length) bloque('Las cuatro manos y la jugada', visorJugada(f)); else bloque('Las cuatro manos', mesa(f));
@@ -1189,7 +1200,7 @@
   }
   function pie(f) {
     const p = $('#det-pie'); p.replaceChildren();
-    if (ROL === 'diego') return;
+    if (ROL === 'diego') { pieDiego(f); return; }
     const boton = (txt, cls, fn) => { const b = el('button', 'boton ' + cls, txt); b.type = 'button'; b.addEventListener('click', async () => { b.disabled = true; await fn(); pintar(); abrir(f.id, true); }); return b; };
     const pr = f.propuesta;
     const mandarDiego = () => boton('Mandar a Diego', 'diego', () => { estado.preguntando = f.id; estado.pregTexto = f.ayuda || f.nota || ''; estado.pregVoces = f.ayudaSubasta ? f.ayudaSubasta.slice() : null; setTimeout(() => { const a = $('#pregunta-' + f.id); if (a) { a.scrollIntoView({block: 'center'}); a.focus(); } }, 50); });
@@ -1378,6 +1389,7 @@
     v.appendChild(grid);
   }
   function abrirFicha(id) {
+    if (frenar(() => abrirFicha(id))) return;
     const fi = SISTEMA.find((x) => x.id === id); if (!fi) return;
     estado.abierta = null; estado.ficha = id;
     $('#det-id').textContent = fi.grupo;
@@ -1451,6 +1463,7 @@
         chips.appendChild(el('span', 'etq espera ' + (dias >= 7 ? 'larga' : dias >= 3 ? 'media' : 'corta'), hace(espera(f))));
       }
       if (tab === 'respondidas' && ROL !== 'diego' && !(f.vistoDiego || {})[yo]) chips.appendChild(el('span', 'etq conf', 'Falta que la veas'));
+      if (sinEnviar(f)) chips.appendChild(el('span', 'etq revisar', 'Sin enviar'));
       if (tab === 'respondidas' && ROL === 'diego') chips.appendChild(el('span', 'etq', 'Esperando que la vean'));
       r.appendChild(chips);
       r.addEventListener('click', () => abrir(f.id)); l.appendChild(r);
@@ -1557,15 +1570,15 @@
       }
       const ultima = x.i === rs.length - 1;
       const r = el('div', 'dg-resp' + (ultima ? '' : ' antigua'));
-      r.appendChild(el('h4', '', ultima ? 'Subasta ideal según Diego' : 'Respuesta anterior de Diego'));
-      r.appendChild(x.subasta && x.subasta.length ? subastaCompacta(f.dador, x.subasta) : el('div', 'sub', 'Sin subasta.'));
+      r.appendChild(el('h4', '', ultima ? (ROL === 'diego' ? 'Tu respuesta' : 'Respuesta de Diego') : ROL === 'diego' ? 'Tu respuesta anterior' : 'Respuesta anterior de Diego'));
+      if (x.subasta && x.subasta.length) r.append(el('div', 'sub', 'Subasta ideal'), subastaCompacta(f.dador, x.subasta));
       if (x.texto) { const t = el('div', 'concl-txt'); t.textContent = x.texto; r.appendChild(t); }
-      r.appendChild(el('div', 'guardado', `Respondió ${hace(x.ts)}`));
+      r.appendChild(el('div', 'guardado', ROL !== 'diego' ? `Respondió ${hace(x.ts)}` : ultima && estado.dgEnviando === f.id ? 'Enviando…' : `✓ Enviada ${hace(x.ts)}`));
       caja.appendChild(r);
     });
     if (ROL === 'diego') {
       if (f.diegoResuelta) return caja;
-      if (etapa === 'pendientes' || estado.diegoEditando === f.id) { caja.appendChild(formDiego(f, rs[rs.length - 1], etapa === 'pendientes' && rs.length > 0)); return caja; }
+      if (etapa === 'pendientes' || estado.diegoEditando === f.id || sinEnviar(f)) { caja.appendChild(formDiego(f)); return caja; }
       const b = el('button', 'boton sec', 'Editar respuesta'); b.type = 'button'; b.addEventListener('click', () => { estado.diegoEditando = f.id; abrir(f.id, true); }); caja.appendChild(b);
       return caja;
     }
@@ -1667,7 +1680,7 @@
     return caja;
   }
   const subastaValida = (v) => !v || (v.length && !malasDe(v).size);
-  function armador(dador, voces) {
+  function armador(dador, voces, alCambiar) {
     let sel = voces.length;
     const caja = el('div', 'armador'); const izq = el('div', 'arm-izq'); const der = el('div', 'arm-der');
     const pintarA = () => {
@@ -1686,31 +1699,94 @@
       const bb = el('button', 'boton sec', 'Borrar desde aquí'); bb.type = 'button'; bb.disabled = sel >= voces.length;
       bb.addEventListener('click', () => { voces.length = sel; pintarA(); });
       const acc = el('div', 'acciones'); acc.appendChild(bb); der.appendChild(acc);
+      if (alCambiar) alCambiar();
     };
     caja.append(izq, der); pintarA();
     return caja;
   }
-  function formDiego(f, resp, nueva) {
-    const fm = el('div', 'dg-form');
-    if (!estado.dgVoces || estado.dgVocesDe !== f.id) { estado.dgVoces = resp && resp.subasta ? resp.subasta.slice() : (f.subasta || []).slice(); estado.dgVocesDe = f.id; }
-    const voces = estado.dgVoces;
-    const txt = el('textarea', 'nota'); txt.id = 'dg-texto-' + f.id; txt.value = (resp && resp.texto) || ''; txt.placeholder = 'Qué pasó en la mano y por qué esta subasta.';
-    const enviar = el('button', 'boton', resp && !nueva ? 'Guardar cambios' : 'Enviar respuesta'); enviar.type = 'button';
-    enviar.addEventListener('click', async () => {
-      if (malasDe(voces).size) { avisar('Hay voces en rojo que no son válidas.'); return; }
-      enviar.disabled = true;
-      const nuevaR = {subasta: voces.slice(), texto: txt.value.trim(), ts: Date.now()};
-      const previas = respuestasDe(f);
-      const respuestas = resp && !nueva ? [...previas.slice(0, -1), nuevaR] : [...previas, nuevaR];
-      const ok = await guardarDiego(f, {...nuevaR, dador: f.dador, por: yo, respuestas});
-      if (ok) { estado.diegoEditando = null; estado.dgVoces = null; avisar('Respuesta enviada.'); pintar(); abrir(f.id, true); } else enviar.disabled = false;
-    });
-    const acc2 = el('div', 'acciones');
-    if (resp && !nueva) { const cancelar = el('button', 'boton sec', 'Cancelar'); cancelar.type = 'button'; cancelar.addEventListener('click', () => { estado.diegoEditando = null; abrir(f.id, true); }); acc2.appendChild(cancelar); }
-    acc2.appendChild(enviar);
-    fm.append(el('h4', '', 'Subasta ideal (toca una voz para cambiarla)'), armador(f.dador, voces), el('h4', '', 'Comentario'), txt, acc2);
+  // borrador de Diego: se guarda solo en su navegador hasta que lo envía
+  let BORR = {de: null, m: {}};
+  const claveBorr = () => 'cuaderno-borradores-' + (DEMO ? 'demo' : yo);
+  function borradores() {
+    if (BORR.de !== yo) { BORR = {de: yo, m: {}}; try { BORR.m = JSON.parse(localStorage.getItem(claveBorr()) || '{}'); } catch (e) { /* nada */ } }
+    return BORR.m;
+  }
+  const guardarBorradores = () => { try { localStorage.setItem(claveBorr(), JSON.stringify(borradores())); } catch (e) { /* nada */ } };
+  const ultimaDe = (f) => respuestasDe(f).slice(-1)[0] || null;
+  const baseBorr = (f) => (ultimaDe(f) || {}).ts || 0;
+  // punto de partida: vacío si le toca responder; su respuesta si la está editando
+  const origenDiego = (f) => { const u = etapaDiego(f) === 'respondidas' ? ultimaDe(f) : null; return {texto: (u && u.texto) || '', voces: u && u.subasta && u.subasta.length ? u.subasta.slice() : null}; };
+  const borradorDe = (f) => { const b = borradores()[f.id]; return b && b.base === baseBorr(f) ? {texto: b.texto || '', voces: b.voces ? b.voces.slice() : null} : origenDiego(f); };
+  const distinto = (a, b) => a.texto.trim() !== b.texto.trim() || JSON.stringify(a.voces || []) !== JSON.stringify(b.voces || []);
+  const sinEnviar = (f) => ROL === 'diego' && f.estado === 'ayuda' && !f.diegoResuelta && distinto(borradorDe(f), origenDiego(f));
+  function anotarBorrador(f, b) {
+    if (distinto(b, origenDiego(f))) borradores()[f.id] = {...b, voces: b.voces ? b.voces.slice() : null, base: baseBorr(f)}; else delete borradores()[f.id];
+    guardarBorradores(); estado.dgError = null; pieDiego(f);
+  }
+  function formDiego(f) {
+    const fm = el('div', 'dg-form'); const b = borradorDe(f); const nueva = etapaDiego(f) === 'pendientes' && respuestasDe(f).length > 0;
+    const txt = el('textarea', 'nota'); txt.id = 'dg-texto-' + f.id; txt.value = b.texto; txt.rows = 5; txt.placeholder = nueva ? 'Contéstales aquí lo que te preguntaron.' : 'Qué pasó en la mano y qué harías tú.';
+    txt.setAttribute('aria-label', 'Tu respuesta');
+    txt.addEventListener('input', () => { b.texto = txt.value; anotarBorrador(f, b); });
+    fm.append(el('h4', '', nueva ? 'Tu nueva respuesta' : 'Tu respuesta'), txt);
+    const bot = (t, fn) => { const x = el('button', 'boton sec', t); x.type = 'button'; x.addEventListener('click', () => { fn(); anotarBorrador(f, b); abrir(f.id, true); }); return x; };
+    if (b.voces) fm.append(el('div', 'sub', 'Subasta ideal: toca una voz para cambiarla.'), armador(f.dador, b.voces, () => anotarBorrador(f, b)), bot('Quitar la subasta', () => { b.voces = null; }));
+    else if (f.subasta && f.subasta.length) fm.appendChild(bot('＋ Agregar una subasta (opcional)', () => { const u = ultimaDe(f); b.voces = (u && u.subasta && u.subasta.length ? u.subasta : f.subasta).slice(); }));
     return fm;
   }
+  // pie fijo de Diego: el botón de enviar está siempre a la vista
+  function pieDiego(f) {
+    if (estado.abierta !== f.id) return;
+    const p = $('#det-pie'); const w = el('div', 'dg-pie');
+    const enviando = estado.dgEnviando === f.id; const pend = sinEnviar(f);
+    const toca = f.estado === 'ayuda' && !f.diegoResuelta && (etapaDiego(f) === 'pendientes' || estado.diegoEditando === f.id || pend);
+    const err = estado.dgError && estado.dgError.id === f.id ? estado.dgError.msg : '';
+    if (err) { const e = el('div', 'dg-error', err); e.setAttribute('role', 'alert'); w.appendChild(e); }
+    if (enviando) { const b = el('button', 'boton diego', 'Enviando…'); b.type = 'button'; b.disabled = true; w.appendChild(b); } else if (toca) {
+      const b = el('button', 'boton diego', pend ? 'Enviar respuesta' : 'Responder'); b.type = 'button';
+      b.addEventListener('click', () => { if (sinEnviar(f)) enviarDiego(f); else { const a = $('#dg-texto-' + f.id); if (a) { a.focus({preventScroll: true}); a.scrollIntoView({block: 'center'}); } } });
+      w.appendChild(b);
+      if (estado.diegoEditando === f.id || (pend && etapaDiego(f) === 'respondidas')) { const c = el('button', 'boton sec', 'Cancelar'); c.type = 'button'; c.addEventListener('click', () => { delete borradores()[f.id]; guardarBorradores(); estado.diegoEditando = null; estado.dgError = null; pintar(); abrir(f.id, true); }); w.appendChild(c); }
+      if (pend) w.appendChild(el('span', 'dg-sin', 'Sin enviar'));
+    }
+    p.replaceChildren(...(w.childNodes.length ? [w] : []));
+  }
+  async function enviarDiego(f0) {
+    const f = F.find((x) => x.id === f0.id) || f0;
+    if (estado.dgEnviando) return false;
+    const b = borradorDe(f); const voces = b.voces && b.voces.length ? b.voces : null;
+    const falla = (msg) => { estado.dgError = {id: f.id, msg}; if (estado.abierta === f.id) pieDiego(f); else avisar(msg); return false; };
+    if (!b.texto.trim() && !voces) return falla('Todavía no se envía: escribe un comentario o agrega una subasta.');
+    if (voces && malasDe(voces).size) return falla('Todavía no se envía: la subasta tiene voces en rojo. Cámbialas o aprieta "Quitar la subasta".');
+    const nuevaR = {subasta: voces ? voces.slice() : [], texto: b.texto.trim(), ts: Date.now()};
+    const previas = respuestasDe(f); const antes = DIEGO[f.id];
+    const respuestas = etapaDiego(f) === 'respondidas' ? [...previas.slice(0, -1), nuevaR] : [...previas, nuevaR];
+    estado.dgEnviando = f.id; estado.dgError = null; pieDiego(f);
+    const lento = setTimeout(() => falla('Se está demorando. Revisa tu conexión y no cierres la página.'), 10000);
+    const ok = await guardarDiego(f, {...nuevaR, dador: f.dador, por: yo, respuestas});
+    clearTimeout(lento); estado.dgEnviando = null; estado.dgError = null;
+    if (!ok) { if (antes) DIEGO[f.id] = antes; else delete DIEGO[f.id]; pintar(); if (estado.abierta === f.id) abrir(f.id, true); return falla('No se envió. Tu texto sigue guardado aquí: revisa la conexión e inténtalo de nuevo.'); }
+    delete borradores()[f.id]; guardarBorradores(); estado.diegoEditando = null;
+    avisar('Respuesta enviada a Nico y Belén.'); pintar();
+    if (estado.abierta === f.id) { abrir(f.id, true); const rs = $('#det-cuerpo').querySelectorAll('.dg-resp'); if (rs.length) rs[rs.length - 1].scrollIntoView({block: 'center'}); }
+    return true;
+  }
+  // no se sale de la mano con algo sin enviar: primero pregunta
+  function frenar(seguir) {
+    const f = estado.abierta && F.find((x) => x.id === estado.abierta);
+    if (!f || !sinEnviar(f) || estado.dgEnviando === f.id) return false;
+    const d = $('#dlg-sin'); if (d.open) return true;
+    $('#dlg-seguir').onclick = () => d.close();
+    $('#dlg-salir').onclick = () => { d.close(); cerrar(); pintar(); seguir(); };
+    $('#dlg-enviar').onclick = async () => { d.close(); if (await enviarDiego(f)) seguir(); };
+    d.showModal(); $('#dlg-enviar').focus();
+    return true;
+  }
+  const pedirCerrar = () => { if (!frenar(() => cerrar())) cerrar(); };
+  window.addEventListener('beforeunload', (e) => {
+    const f = estado.abierta && F.find((x) => x.id === estado.abierta);
+    if (estado.dgEnviando || (f && sinEnviar(f))) { e.preventDefault(); e.returnValue = ''; }
+  });
   function aplicarRol() {
     $('#cargar').hidden = true; // las manos las sube Claude
     if (ROL === 'diego' && !estado.rolAplicado) { estado.rolAplicado = true; ir('diego'); }
@@ -1837,15 +1913,15 @@
   }
 
   // ---------------- eventos ----------------
-  function ir(v) { estado = {...estado, vista: v}; cerrar(); if (v !== 'practica') { P.activa = false; } $('#vista').replaceChildren(); pintar(); $('#vista').scrollTop = 0; }
+  function ir(v) { if (frenar(() => ir(v))) return; estado = {...estado, vista: v}; cerrar(); if (v !== 'practica') { P.activa = false; } $('#vista').replaceChildren(); pintar(); $('#vista').scrollTop = 0; }
   document.querySelectorAll('[data-vista]').forEach((b) => b.addEventListener('click', () => ir(b.dataset.vista)));
-  $('#cerrar').addEventListener('click', cerrar);
+  $('#cerrar').addEventListener('click', pedirCerrar);
   $('#tema').addEventListener('click', () => {
     const oscuro = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
     document.documentElement.dataset.theme = oscuro ? 'light' : 'dark';
     try { localStorage.setItem('cuaderno-tema', document.documentElement.dataset.theme); } catch (e) { /* nada */ }
   });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') cerrar(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('#dlg-sin').open && !e.defaultPrevented) { e.preventDefault(); pedirCerrar(); } });
   $('#archivo').addEventListener('change', (e) => { const a = e.target.files[0]; e.target.value = ''; if (a) cargarArchivo(a); });
   if (DEMO) {
     $('#entrar').hidden = true; $('#usuario').textContent = 'Prueba local';
